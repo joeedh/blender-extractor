@@ -1,6 +1,7 @@
 #include "blend/view.h"
 
 #include "format/aliases.h"
+#include "format/cd_types.h"
 
 namespace bx {
 
@@ -265,6 +266,38 @@ StructView ListIter::next()
              ? file_.reader().pointer(item.offset(), file_.header().pointer_size)
              : 0;
   return item;
+}
+
+Target
+cd_layer_data(const BlendFile &file, const StructView &layer, const CdTypeInfo **info)
+{
+  if (info) {
+    *info = nullptr;
+  }
+  std::optional<FieldView> data = layer.field("data");
+  std::optional<FieldView> type = layer.field("type");
+  if (!data) {
+    return {};
+  }
+  Target t = data->deref();
+  if (!t.found() || !type) {
+    return t;
+  }
+  const BlockInfo &b = file.blocks()[t.block];
+  const CdTypeInfo *ti =
+      cd_type_lookup(int(type->as_int()),
+                     file.header().version,
+                     block_is_raw(b) ? std::string_view() : file.block_struct_name(b));
+  if (info) {
+    *info = ti;
+  }
+  if (ti && block_is_raw(b) && ti->raw_prim != Prim::None) {
+    t.shape = Target::Shape::Prims;
+    t.prim = ti->raw_prim;
+    t.components = ti->raw_components;
+    t.count = b.length / (int64_t(prim_size(ti->raw_prim)) * ti->raw_components);
+  }
+  return t;
 }
 
 StructView id_view(const BlendFile &file, int32_t block)

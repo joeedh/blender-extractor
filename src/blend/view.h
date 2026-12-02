@@ -172,6 +172,12 @@ public:
   uint64_t pointer_value() const;
   Target deref() const;
 
+  /** Bytes covered by this view: the whole remaining array, or one value. */
+  int64_t byte_size() const
+  {
+    return is_array() ? count() * element_size() : element_size();
+  }
+
 private:
   int64_t element_size() const;
 
@@ -218,6 +224,17 @@ private:
 
 /** True if `s` is a `ListBase` struct. */
 bool is_listbase(const BlendFile &file, int struct_index);
+
+struct CdTypeInfo;
+
+/**
+ * The `data` of a `CustomDataLayer`, typed from the CD type table: a raw block becomes a
+ * primitive array of the layer's element type. `info` receives the layer type's meaning
+ * (nullptr when the number is unknown or the data is null).
+ */
+Target cd_layer_data(const BlendFile &file,
+                     const StructView &layer,
+                     const CdTypeInfo **info = nullptr);
 
 /** A view of ID block `block` (element 0). */
 StructView id_view(const BlendFile &file, int32_t block);

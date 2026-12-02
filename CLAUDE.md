@@ -44,10 +44,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - The implementation plan is `docs/plans/implementation-plan.md`. It records verified facts
   about the `.blend` format, litestl's limits and the corpus, and it lists the milestones.
   Read it before writing code.
-- Milestones 1 (scaffold), 2 (container layer) and 3 (views and output) are done.
-  - `blendex info` and `blendex dna` work.
-  - Views and JSON materialization exist as a library, but no command uses them yet.
-  - `query` and `export` report "not implemented yet".
+- Milestones 1 to 4 are done: scaffold, container layer, views and output, query.
+  - `blendex info`, `blendex dna` and `blendex query` work. The query language is
+    described in `docs/query.md`, and its design record is `docs/plans/m4-query.md`.
+  - `export` reports "not implemented yet" (milestone 5).
 
 ## Build and test
 
@@ -102,6 +102,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     `ListIter`. Views borrow the `BlendFile`; moving it invalidates them.
   - `src/value/json_writer.*`: the single JSON output path.
   - `src/value/materialize.*`: views to JSON, following `docs/output-format.md`.
+  - `src/query/`: the query language: `lexer`, `parser` (AST in `ast.h`), `eval` (the
+    stream, steps, selectors, predicates), `functions`, `write` (`run_query`), and
+    `id_types` (source words).
+  - `src/value/schema.*`: a struct's DNA definition as JSON (`dna` and `$dna.X`).
   - `src/cli/`: one file per subcommand.
   - The format as blendex reads it is described in `docs/format.md`.
 - **`extern/`:**

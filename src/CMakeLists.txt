@@ -23,10 +23,23 @@ add_library(bx_core STATIC
   format/header.h
   format/sdna.cc
   format/sdna.h
+  query/ast.h
+  query/eval.cc
+  query/eval.h
+  query/functions.cc
+  query/id_types.cc
+  query/id_types.h
+  query/lexer.cc
+  query/lexer.h
+  query/parser.cc
+  query/parser.h
+  query/write.cc
   value/json_writer.cc
   value/json_writer.h
   value/materialize.cc
   value/materialize.h
+  value/schema.cc
+  value/schema.h
 )
 target_include_directories(bx_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(bx_core PUBLIC util platform PRIVATE bx_zstd bx_miniz)
@@ -42,7 +55,7 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
 endif()
 
 if(NOT BLENDEX_WASM)
-  add_executable(blendex cli/main.cc cli/commands.h cli/common.cc cli/dna.cc cli/info.cc)
+  add_executable(blendex cli/main.cc cli/commands.h cli/common.cc cli/dna.cc cli/info.cc cli/query.cc)
   target_link_libraries(blendex PRIVATE bx_core)
   target_compile_definitions(blendex PRIVATE BLENDEX_VERSION="${PROJECT_VERSION}")
 endif()

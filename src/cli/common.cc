@@ -24,6 +24,21 @@ Status parse_common(int argc,
         return Status::error(ErrorCode::Usage, "--max-items needs a non-negative number");
       }
       opts.max_items = int(v);
+    } else if (!strcmp(a, "--depth")) {
+      char *end = nullptr;
+      const long v = i + 1 < argc ? strtol(argv[++i], &end, 10) : -1;
+      if (!end || *end || v < 0) {
+        return Status::error(ErrorCode::Usage, "--depth needs a non-negative number");
+      }
+      opts.depth = int(v);
+    } else if (!strcmp(a, "--full")) {
+      opts.full = true;
+    } else if (!strcmp(a, "--query-file")) {
+      if (i + 1 >= argc) {
+        return Status::error(ErrorCode::Usage,
+                             "--query-file needs a path, or - for stdin");
+      }
+      opts.query_file = argv[++i];
     } else if (a[0] == '-' && a[1] == '-') {
       return Status::error(ErrorCode::Usage, "unknown option '%s'", a);
     } else {

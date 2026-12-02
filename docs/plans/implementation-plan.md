@@ -617,6 +617,20 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
     - **Raw blocks are those with SDNA index 0.** In 5.x that index is `raw_data`; older
       files have `Link` there, and Blender used index 0 for raw writes in every era.
 
+- **Milestone 4 (query): done, 2026-12-02.**
+  - The detailed semantics, and the pressure test that reshaped them, are in
+    `docs/plans/m4-query.md`. The user guide is `docs/query.md`.
+  - Tested by `test_query` (exact outputs and error messages on a synthetic file, in two
+    layouts) and `test_corpus_query` (15 queries on each of the 102 files).
+  - Deviations from the grammar above:
+    - Struct names and `SN` are accepted as sources. `$libraries` stays reserved for
+      milestone 9.
+    - Added hex literals, `contains`, `[INT]` in predicate paths, the `values` function,
+      and `--query-file`.
+    - Results are a stream of views, with no value tree (see milestone 3).
+  - Known gap: 5.x `AttributeArray.data` prints as bytes until milestone 5 types
+    attributes from `Attribute.data_type`.
+
 ## Decisions (user, 2026-12-02)
 
 - **"Delayed parsing of library blocks"** means Blender data blocks (IDs and their DATA),

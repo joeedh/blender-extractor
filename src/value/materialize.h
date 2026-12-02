@@ -55,7 +55,7 @@ public:
 private:
   void write_scalar(const FieldView &f);
   void write_prims(const Target &t);
-  void write_cd_layer_data(const StructView &layer, const FieldView &data, int depth);
+  void write_cd_layer_data(const StructView &layer, int depth);
   void write_elided_range(int64_t n, int64_t &head, int64_t &tail) const;
 
   const BlendFile &file_;

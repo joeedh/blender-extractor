@@ -18,11 +18,18 @@ struct CommonOptions {
   bool pretty = true;
   /** Lists longer than this are cut short and marked as elided. */
   int max_items = 64;
+  /** Levels of nested data to write (query). */
+  int depth = 2;
+  /** Never elide (query). */
+  bool full = false;
+  /** Read the query from this file instead of the command line ("-" for stdin). */
+  const char *query_file = nullptr;
 };
 
 /**
  * Splits `args` into positional arguments and the common options (`--compact`,
- * `--max-items N`). Unknown `--` options are an error.
+ * `--max-items N`, `--depth N`, `--full`, `--query-file PATH`). Unknown `--` options are
+ * an error.
  */
 Status parse_common(int argc,
                     char **argv,
@@ -31,5 +38,6 @@ Status parse_common(int argc,
 
 Status run_info(int argc, char **argv);
 Status run_dna(int argc, char **argv);
+Status run_query(int argc, char **argv);
 
 } // namespace bx::cli

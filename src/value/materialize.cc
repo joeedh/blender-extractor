@@ -484,28 +484,12 @@ void Materializer::write_list(const StructView &listbase, int depth)
   w_.end_array();
 }
 
-void Materializer::write_cd_layer_data(const StructView &layer,
-                                       const FieldView &data,
-                                       int depth)
+void Materializer::write_cd_layer_data(const StructView &layer, int depth)
 {
-  Target t = data.deref();
+  const Target t = cd_layer_data(file_, layer);
   if (!t.found() || depth <= 0) {
     write_ref(t);
     return;
-  }
-  std::optional<FieldView> type = layer.field("type");
-  const BlockInfo &b = file_.blocks()[t.block];
-  const CdTypeInfo *info =
-      type ? cd_type_lookup(int(type->as_int()),
-                            file_.header().version,
-                            block_is_raw(b) ? std::string_view()
-                                            : file_.block_struct_name(b))
-           : nullptr;
-  if (info && block_is_raw(b) && info->raw_prim != Prim::None) {
-    t.shape = Target::Shape::Prims;
-    t.prim = info->raw_prim;
-    t.components = info->raw_components;
-    t.count = b.length / (int64_t(prim_bytes(info->raw_prim)) * info->raw_components);
   }
   write_target(t, depth - 1);
 }
@@ -527,26 +511,20 @@ void Materializer::write_struct(const StructView &s, int depth)
   }
   const bool cd_layer = s.type_name() == "CustomDataLayer";
   if (cd_layer) {
-    if (std::optional<FieldView> type = s.field("type")) {
-      const Target t = s.field("data") ? s.field("data")->deref() : Target{};
-      const BlockInfo *b = t.found() ? &file_.blocks()[t.block] : nullptr;
-      const CdTypeInfo *info = cd_type_lookup(
-          int(type->as_int()),
-          file_.header().version,
-          b && !block_is_raw(*b) ? file_.block_struct_name(*b) : std::string_view());
-      if (info) {
-        w_.field("$cd_type", info->name);
-      } else if (b) {
-        w_.key("$cd_type");
-        w_.null();
-      }
+    const CdTypeInfo *info = nullptr;
+    const Target t = cd_layer_data(file_, s, &info);
+    if (info) {
+      w_.field("$cd_type", info->name);
+    } else if (t.found()) {
+      w_.key("$cd_type");
+      w_.null();
     }
   }
   for (const Member &m : s.members()) {
     w_.key(m.decl.id);
     const FieldView f = s.field_at(m);
     if (cd_layer && m.decl.id == "data") {
-      write_cd_layer_data(s, f, depth);
+      write_cd_layer_data(s, depth);
     } else {
       write_field(f, depth);
     }

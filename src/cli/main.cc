@@ -21,7 +21,8 @@ const char *const USAGE =
     "\n"
     "commands:\n"
     "  info    FILE                 header, version, compression, ID counts\n"
-    "  query   FILE EXPR [options]  evaluate a query, print JSON\n"
+    "  query   FILE EXPR [options]  evaluate a query, print JSON (docs/query.md)\n"
+    "          --depth N --max-items N --full --compact --query-file PATH|-\n"
     "  export  mesh FILE [NAME...]  export meshes in the normalized model\n"
     "  dna     FILE [STRUCT]        print the file's SDNA schema\n"
     "\n"
@@ -101,7 +102,8 @@ int main(int argc, char **argv)
     return st.is_ok() ? EXIT_OK : report(st);
   }
   if (!strcmp(command, "query")) {
-    return not_implemented(command, "milestone 4");
+    const bx::Status st = bx::cli::run_query(argc - 2, argv + 2);
+    return st.is_ok() ? EXIT_OK : report(st);
   }
   if (!strcmp(command, "export")) {
     return not_implemented(command, "milestone 5");

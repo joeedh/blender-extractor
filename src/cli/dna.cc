@@ -2,39 +2,11 @@
 
 #include "blend/blend_file.h"
 #include "cli/commands.h"
+#include "format/aliases.h"
 #include "value/json_writer.h"
+#include "value/schema.h"
 
 namespace bx::cli {
-
-namespace {
-
-void write_member(JsonWriter &w, const Sdna &sdna, const Member &m)
-{
-  w.begin_object();
-  w.field("name", m.decl.id);
-  w.field("decl", m.decl.decl);
-  w.field("type", sdna.type_name(m.type_index));
-  w.field("kind", member_kind_name(m.kind));
-  w.field("offset", m.offset);
-  w.field("size", m.size);
-  if (m.decl.is_pointer()) {
-    w.field("pointer_depth", int(m.decl.pointer_depth) + (m.decl.paren_pointer ? 1 : 0));
-    if (m.decl.paren_pointer) {
-      w.field("function_or_array_pointer", true);
-    }
-  }
-  if (m.decl.ndims) {
-    w.key("dims");
-    w.begin_array(true);
-    for (int i = 0; i < m.decl.ndims; i++) {
-      w.value(m.decl.dims[i]);
-    }
-    w.end_array();
-  }
-  w.end_object();
-}
-
-} // namespace
 
 Status run_dna(int argc, char **argv)
 {
@@ -55,25 +27,12 @@ Status run_dna(int argc, char **argv)
   JsonWriter w(stdout, opts.pretty);
 
   if (args.size() == 2) {
-    const int s = sdna.find_struct(args[1]);
+    const int s = find_struct_any(sdna, args[1]);
     if (s == -1) {
       return Status::error(
           ErrorCode::Query, "no struct named '%s' in this file", args[1]);
     }
-    const StructDef &def = sdna.struct_at(s);
-    w.begin_object();
-    w.field("name", def.name);
-    w.field("size", def.size);
-    if (def.computed_size != def.size) {
-      w.field("computed_size", def.computed_size);
-    }
-    w.key("members");
-    w.begin_array();
-    for (const Member &m : sdna.members(s)) {
-      write_member(w, sdna, m);
-    }
-    w.end_array();
-    w.end_object();
+    write_struct_schema(w, sdna, s);
     w.finish();
     return Status::ok();
   }
