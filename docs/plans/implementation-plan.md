@@ -565,6 +565,26 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
   - **`src/base/`** (Status, Result, ByteBuffer) is a directory the architecture list did
     not have.
 
+- **Milestone 2 (container layer): done, 2026-12-02.**
+  - What landed:
+    - `blendex info` and `blendex dna`.
+    - All 102 corpus files open with no errors (`test_corpus_open`, about 1.3 s for all).
+    - On the 10 MVP files, block and ID counts match an independent Python scan.
+    - Synthetic files (both byte orders, both pointer sizes, both header styles) are built
+      by `tests/support/blend_builder.h`.
+  - Found along the way:
+    - Screens are written with the legacy block code `SN` but named `SR…`.
+    - Placeholder IDs are typed by their name prefix. `BlendFile::id_code()` handles both
+      cases.
+  - Deviations:
+    - Struct layouts are computed eagerly when the SDNA is parsed (about 1k structs, well
+      under a millisecond), not lazily per struct.
+    - The JSON writer was pulled forward from milestone 3, because `info` and `dna` need it.
+    - The litestl PRs are deferred until something needs them. Nothing in milestone 2 did:
+      struct lookup hashes names with our own FNV-1a into `Map<uint64_t, int>`, and
+      `path.h` is unused. The 64-bit hash fix becomes relevant with the pointer maps in
+      milestone 3.
+
 ## Decisions (user, 2026-12-02)
 
 - **"Delayed parsing of library blocks"** means Blender data blocks (IDs and their DATA),

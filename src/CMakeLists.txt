@@ -4,10 +4,21 @@ add_library(bx_core STATIC
   base/byte_buffer.h
   base/status.cc
   base/status.h
+  blend/blend_file.cc
+  blend/blend_file.h
   fileio/compression.cc
   fileio/compression.h
   fileio/file_bytes.cc
+  fileio/endian_reader.h
   fileio/file_bytes.h
+  format/blocks.cc
+  format/blocks.h
+  format/header.cc
+  format/header.h
+  format/sdna.cc
+  format/sdna.h
+  value/json_writer.cc
+  value/json_writer.h
 )
 target_include_directories(bx_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(bx_core PUBLIC util platform PRIVATE bx_zstd bx_miniz)
@@ -23,7 +34,7 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
 endif()
 
 if(NOT BLENDEX_WASM)
-  add_executable(blendex cli/main.cc)
+  add_executable(blendex cli/main.cc cli/commands.h cli/common.cc cli/dna.cc cli/info.cc)
   target_link_libraries(blendex PRIVATE bx_core)
   target_compile_definitions(blendex PRIVATE BLENDEX_VERSION="${PROJECT_VERSION}")
 endif()

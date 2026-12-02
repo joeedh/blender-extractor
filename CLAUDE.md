@@ -44,8 +44,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - The implementation plan is `docs/plans/implementation-plan.md`. It records verified facts
   about the `.blend` format, litestl's limits and the corpus, and it lists the milestones.
   Read it before writing code.
-- Milestone 1 (scaffold) is done. Subcommands other than `--version` and `--help` report
-  "not implemented yet".
+- Milestones 1 (scaffold) and 2 (container layer) are done. `blendex info` and
+  `blendex dna` work. `query` and `export` report "not implemented yet".
 
 ## Build and test
 
@@ -86,7 +86,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     - `ByteBuffer` is an exactly-sized owned byte block for whole files. `util::Vector`
       over-allocates by about 1.5×, which matters for files of 200 MB or more.
   - `src/fileio/`: file loading (native only; `WASM` builds take bytes from JS),
-    gzip/zstd detection and inflation.
+    gzip/zstd detection and inflation, and `EndianReader`. Every primitive read goes
+    through `EndianReader`, which swaps bytes for big-endian files.
+  - `src/format/`: the file header, the block scan (`BlockInfo` with owner and library
+    indices) and the SDNA parser (`Sdna`, `StructDef`, `Member` with offsets).
+  - `src/blend/blend_file.*`: an opened file, with ID names, library paths and
+    `FileGlobal` versions.
+  - `src/value/json_writer.*`: the single JSON output path.
+  - `src/cli/`: one file per subcommand.
+  - The format as blendex reads it is described in `docs/format.md`.
 - **`extern/`:**
   - `litestl` is a submodule from `github.com/joeedh/litestl`. Local `C:/dev/litestl` also
     has an old `circuitly` remote; don't use it.
@@ -99,6 +107,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - Exit code 77 means skipped.
   - Corpus tests read `$BLENDEX_CORPUS` (default `C:/blender/characters`) and carry the
     label `corpus`.
+  - `tests/support/blend_builder.h` builds synthetic .blend files in any byte order,
+    pointer size and header style. Use it for format-level tests instead of corpus files.
   - Regenerate `tests/data/compression_vectors.h` with
     `python tests/data/gen_compression_vectors.py` (Python 3.14+).
 

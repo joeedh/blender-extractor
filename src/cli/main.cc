@@ -2,7 +2,7 @@
  * (docs/plans/implementation-plan.md); unimplemented ones report a usage error. */
 
 #include "base/status.h"
-#include "fileio/file_bytes.h"
+#include "cli/commands.h"
 
 #include <cstdio>
 #include <cstring>
@@ -96,7 +96,9 @@ int main(int argc, char **argv)
     return EXIT_OK;
   }
   if (!strcmp(command, "info") || !strcmp(command, "dna")) {
-    return not_implemented(command, "milestone 2");
+    const bx::Status st = !strcmp(command, "info") ? bx::cli::run_info(argc - 2, argv + 2)
+                                                   : bx::cli::run_dna(argc - 2, argv + 2);
+    return st.is_ok() ? EXIT_OK : report(st);
   }
   if (!strcmp(command, "query")) {
     return not_implemented(command, "milestone 4");
