@@ -551,6 +551,20 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
      wasm), `$libraries`, the `lib:` selector. Tested on `Scene1` and `Female1`.
    - Seek-table random access and mmap.
 
+## Progress
+
+- **Milestone 1 (scaffold): done, 2026-12-02.** Deviations from the plan:
+  - **`fileio` compression was pulled forward from milestone 2.** It is the cheapest way to
+    prove the vendored zstd and miniz build and link on both the windows and wasm presets.
+    It is tested on synthetic vectors and on the corpus's gzip file and both zstd files.
+  - **`ByteBuffer` replaces `util::Vector<uint8_t>` for whole files.** `Vector` grows
+    capacity to about 1.5× the request (`ensure_size`) and has an `int` size. A possible
+    litestl PR would add exact-capacity allocation.
+  - **The litestl submodule URL is `github.com/joeedh/litestl`.** The local checkout's
+    `circuitly` remote is an old fork.
+  - **`src/base/`** (Status, Result, ByteBuffer) is a directory the architecture list did
+    not have.
+
 ## Decisions (user, 2026-12-02)
 
 - **"Delayed parsing of library blocks"** means Blender data blocks (IDs and their DATA),
