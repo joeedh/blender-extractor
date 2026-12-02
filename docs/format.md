@@ -56,7 +56,26 @@ type `SDNAnr`.
   - In the corpus these are link placeholders: block code `ID`, holding only an `ID`
     struct. In 5.x files they can also be packed linked IDs.
 - **`old`** is the address the block had when it was written; from 5.0 on it is a stable id.
-  It is how pointers in struct data refer to blocks. Pointer resolution is milestone 3.
+  It is how pointers in struct data refer to blocks.
+- **Raw blocks.** A DATA block with SDNA index 0 is untyped: a float array, a string, an
+  array of pointers. In 5.x files struct 0 is the placeholder `raw_data`. In older files it
+  is `Link`, and Blender wrote raw data with index 0 anyway. The pointer that leads to a
+  raw block supplies its type (`float (*co)[3]`, `char *name`). CustomData layers are typed
+  from the layer type table.
+
+## Pointer resolution
+
+- **DATA addresses are scoped to their owning ID.** The same address can appear under
+  several IDs (Jeff.blend reuses addresses; 5.x stable ids repeat across IDs). A pointer
+  inside an ID's data is looked up among that ID's DATA blocks first.
+- **ID addresses are file-wide.** A pointer whose declared type is an ID struct
+  (`Material *ma`) is looked up among ID blocks first.
+- Whichever lookup comes first, the other is tried if it misses.
+- **Duplicates:** within one scope, the first block with a given address wins.
+- **Misses are normal.** Runtime pointers are written as they were in memory, and only
+  block starts are addressable. A miss is reported as dangling, never as an error.
+- **Implementation:** one array of `(owner, address, block)` sorted at open, searched by
+  binary search (`BlendFile::resolve`).
 - **Quirk: screens.** Screens are written with the legacy block code `SN`, but their ID
   names start with `SR`, the current code. `BlendFile::id_code()` returns the code from the
   name, which also gives placeholders their real type.
@@ -95,8 +114,9 @@ Notes:
   so member offsets are running sums. blendex counts any struct that breaks this and
   `blendex info` reports it as a warning.
 - **Old names.** Files keep the old "static" names (`Mesh.totvert`, `Library.name`, the
-  struct `Lamp`). `blendex dna` shows the schema exactly as stored. Aliases to current names
-  come in milestone 3.
+  struct `Lamp`). `blendex dna` shows the schema exactly as stored. Lookups accept current
+  names too (`format/aliases.h`); the table of pairs is generated from Blender's rename list
+  by `tools/gen_dna_aliases.py`.
 
 ## Commands
 

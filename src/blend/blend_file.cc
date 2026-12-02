@@ -1,5 +1,7 @@
 #include "blend/blend_file.h"
 
+#include <algorithm>
+
 namespace bx {
 
 #ifndef WASM
@@ -78,7 +80,36 @@ Status BlendFile::index()
     }
   }
 
+  /* The address index. */
+  for (int32_t i = 0; i < int32_t(blocks_.size()); i++) {
+    const BlockInfo &b = blocks_[i];
+    if (b.code == codes::DATA && b.owner != -1) {
+      addr_index_.append({b.owner, i, b.old});
+    } else if (b.code.is_id()) {
+      addr_index_.append({-1, i, b.old});
+    }
+  }
+  AddrEntry *addr_first = addr_index_.data();
+  std::sort(addr_first,
+            addr_first + addr_index_.size(),
+            [](const AddrEntry &x, const AddrEntry &y) {
+              if (x.owner != y.owner) {
+                return x.owner < y.owner;
+              }
+              if (x.old != y.old) {
+                return x.old < y.old;
+              }
+              return x.block < y.block;
+            });
+
   id_struct_ = sdna_.find_struct("ID");
+  id_structs_.resize(size_t(sdna_.struct_count()));
+  for (int s = 0; s < sdna_.struct_count(); s++) {
+    std::span<const Member> members = sdna_.members(s);
+    id_structs_[s] =
+        id_struct_ != -1 &&
+        (s == id_struct_ || (!members.empty() && members[0].struct_index == id_struct_));
+  }
   if (id_struct_ != -1) {
     if (const Member *m = sdna_.find_member(id_struct_, "name")) {
       id_name_member_ = *m;
@@ -117,6 +148,57 @@ Status BlendFile::index()
     }
   }
   return Status::ok();
+}
+
+int32_t BlendFile::owner_of(int32_t block_index) const
+{
+  if (block_index < 0 || block_index >= int32_t(blocks_.size())) {
+    return -1;
+  }
+  const BlockInfo &b = blocks_[block_index];
+  if (b.code == codes::DATA) {
+    return b.owner;
+  }
+  return b.code.is_id() ? block_index : -1;
+}
+
+int32_t BlendFile::find_addr(int32_t owner, uint64_t old) const
+{
+  const AddrEntry *first = addr_index_.data();
+  const AddrEntry *last = first + addr_index_.size();
+  const AddrEntry *it = std::lower_bound(first,
+                                         last,
+                                         AddrEntry{owner, -1, old},
+                                         [](const AddrEntry &x, const AddrEntry &key) {
+                                           return x.owner != key.owner
+                                                      ? x.owner < key.owner
+                                                      : x.old < key.old;
+                                         });
+  return it != last && it->owner == owner && it->old == old ? it->block : -1;
+}
+
+Resolved BlendFile::resolve(uint64_t old, int32_t owner, bool prefer_id) const
+{
+  Resolved r;
+  if (old == 0) {
+    return r;
+  }
+  const bool scoped = owner >= 0 && owner < int32_t(blocks_.size());
+  int32_t target = -1;
+  if (prefer_id || !scoped) {
+    target = find_addr(-1, old);
+    if (target == -1 && scoped) {
+      target = find_addr(owner, old);
+    }
+  } else {
+    target = find_addr(owner, old);
+    if (target == -1) {
+      target = find_addr(-1, old);
+    }
+  }
+  r.state = target == -1 ? Resolved::State::Dangling : Resolved::State::Found;
+  r.block = target;
+  return r;
 }
 
 std::string_view BlendFile::read_char_array(int64_t base, const Member &m) const

@@ -44,8 +44,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - The implementation plan is `docs/plans/implementation-plan.md`. It records verified facts
   about the `.blend` format, litestl's limits and the corpus, and it lists the milestones.
   Read it before writing code.
-- Milestones 1 (scaffold) and 2 (container layer) are done. `blendex info` and
-  `blendex dna` work. `query` and `export` report "not implemented yet".
+- Milestones 1 (scaffold), 2 (container layer) and 3 (views and output) are done.
+  - `blendex info` and `blendex dna` work.
+  - Views and JSON materialization exist as a library, but no command uses them yet.
+  - `query` and `export` report "not implemented yet".
 
 ## Build and test
 
@@ -90,9 +92,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     through `EndianReader`, which swaps bytes for big-endian files.
   - `src/format/`: the file header, the block scan (`BlockInfo` with owner and library
     indices) and the SDNA parser (`Sdna`, `StructDef`, `Member` with offsets).
-  - `src/blend/blend_file.*`: an opened file, with ID names, library paths and
-    `FileGlobal` versions.
+  - `src/format/aliases.*`: old and current struct and member names. The table
+    `dna_aliases.inc` is generated: `python tools/gen_dna_aliases.py C:/dev/blender/main`.
+  - `src/format/cd_types.*`: CustomData layer types by number, file version and block
+    struct. The numbers are not in the SDNA and some have been reused.
+  - `src/blend/blend_file.*`: an opened file, with ID names, library paths,
+    `FileGlobal` versions and pointer resolution (`resolve`, scoped per owning ID).
+  - `src/blend/view.*`: zero-copy `StructView`/`FieldView`, pointer `Target`s and
+    `ListIter`. Views borrow the `BlendFile`; moving it invalidates them.
   - `src/value/json_writer.*`: the single JSON output path.
+  - `src/value/materialize.*`: views to JSON, following `docs/output-format.md`.
   - `src/cli/`: one file per subcommand.
   - The format as blendex reads it is described in `docs/format.md`.
 - **`extern/`:**
@@ -105,6 +114,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     also fails on leaked litestl allocations. Register them with `bx_test()` in
     `tests/CMakeLists.txt`.
   - Exit code 77 means skipped.
+  - `test_corpus_materialize` writes every ID as JSON; set `$BLENDEX_DUMP_DIR` to a
+    scratch folder (never the repo) to keep the output for inspection.
   - Corpus tests read `$BLENDEX_CORPUS` (default `C:/blender/characters`) and carry the
     label `corpus`.
   - `tests/support/blend_builder.h` builds synthetic .blend files in any byte order,

@@ -6,19 +6,27 @@ add_library(bx_core STATIC
   base/status.h
   blend/blend_file.cc
   blend/blend_file.h
+  blend/view.cc
+  blend/view.h
   fileio/compression.cc
   fileio/compression.h
   fileio/file_bytes.cc
   fileio/endian_reader.h
   fileio/file_bytes.h
+  format/aliases.cc
+  format/aliases.h
   format/blocks.cc
   format/blocks.h
+  format/cd_types.cc
+  format/cd_types.h
   format/header.cc
   format/header.h
   format/sdna.cc
   format/sdna.h
   value/json_writer.cc
   value/json_writer.h
+  value/materialize.cc
+  value/materialize.h
 )
 target_include_directories(bx_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(bx_core PUBLIC util platform PRIVATE bx_zstd bx_miniz)

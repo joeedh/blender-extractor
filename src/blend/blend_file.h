@@ -20,6 +20,17 @@
 
 namespace bx {
 
+/** The outcome of resolving a stored pointer value. */
+struct Resolved {
+  enum class State : uint8_t {
+    Null,     ///< the pointer was 0
+    Found,    ///< `block` is the target
+    Dangling, ///< no block has this address in scope (runtime or cross-ID pointer)
+  };
+  State state = State::Null;
+  int32_t block = -1;
+};
+
 /** Version fields of the `GLOB` block (FileGlobal). Missing fields stay -1. */
 struct FileGlobalInfo {
   int subversion = -1;
@@ -96,6 +107,28 @@ public:
   /** Library file path of an `LI` block, as stored ("//rig.blend"), or "". */
   std::string_view library_path(const BlockInfo &block) const;
 
+  /**
+   * Resolves a pointer value stored inside data owned by ID block `owner`.
+   *
+   * DATA addresses are scoped to their owning ID in every file version (5.0+ files reuse
+   * them across IDs, and older files do too, by address reuse), so DATA targets are only
+   * searched in `owner`'s run of blocks. ID targets are unique per file. `prefer_id`
+   * (the pointer's declared type is an ID struct) picks which is tried first.
+   * Within one owner, the first block with a duplicated address wins, as in Blender.
+   */
+  Resolved resolve(uint64_t old, int32_t owner, bool prefer_id) const;
+
+  /** True if `struct_index` is an ID type: the `ID` struct or one that starts with one.
+   */
+  bool is_id_struct(int struct_index) const
+  {
+    return struct_index >= 0 && struct_index < int(id_structs_.size()) &&
+           id_structs_[struct_index];
+  }
+
+  /** The ID block that owns `block_index` (itself for an ID block), or -1. */
+  int32_t owner_of(int32_t block_index) const;
+
   /** Blocks whose SDNA index is outside the struct table. Zero in valid files. */
   int bad_sdna_index_count() const
   {
@@ -115,6 +148,18 @@ private:
   FileGlobalInfo global_;
   util::Vector<int32_t, 4> id_blocks_;
   int bad_sdna_indices_ = 0;
+
+  /* Pointer resolution: every addressable block as (owner, old, block), sorted, so a
+   * lookup is a binary search. ID blocks use owner -1: their addresses are file-wide.
+   * Among equal (owner, old), the lowest block index sorts first and wins. */
+  struct AddrEntry {
+    int32_t owner;
+    int32_t block;
+    uint64_t old;
+  };
+  util::Vector<AddrEntry, 4> addr_index_;
+  int32_t find_addr(int32_t owner, uint64_t old) const;
+  util::Vector<uint8_t, 16> id_structs_;
 
   /* Cached layout facts for names. Copies, not pointers: Sdna's member storage moves
    * with the Sdna (small vectors keep their elements inline). */
