@@ -241,6 +241,11 @@ void JsonWriter::value(double v)
     return;
   }
   before_value();
+  if (v == 0 && std::signbit(v)) {
+    /* "-0" would read back as the integer 0 in most parsers, losing the sign. */
+    put("-0.0");
+    return;
+  }
   char tmp[64];
   const auto r = std::to_chars(tmp, tmp + sizeof(tmp), v);
   put(std::string_view(tmp, size_t(r.ptr - tmp)));
@@ -252,6 +257,11 @@ void JsonWriter::value_f32(float v)
     return;
   }
   before_value();
+  if (v == 0 && std::signbit(v)) {
+    /* "-0" would read back as the integer 0 in most parsers, losing the sign. */
+    put("-0.0");
+    return;
+  }
   char tmp[64];
   const auto r = std::to_chars(tmp, tmp + sizeof(tmp), v);
   put(std::string_view(tmp, size_t(r.ptr - tmp)));

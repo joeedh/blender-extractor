@@ -41,4 +41,10 @@ struct CdTypeInfo {
 const CdTypeInfo *
 cd_type_lookup(int type, int file_version, std::string_view block_struct);
 
+/**
+ * The meaning of `type` in a file of `file_version`, for a layer whose data is null (so
+ * no struct name can confirm it). The first entry whose version range fits, or nullptr.
+ */
+const CdTypeInfo *cd_type_for_version(int type, int file_version);
+
 } // namespace bx

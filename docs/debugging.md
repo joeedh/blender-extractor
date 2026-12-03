@@ -20,3 +20,64 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
   `-Wall -Wextra` for clang and gcc (`src/CMakeLists.txt`).
 - **How to spot it next time:** if a clang-cl build shows "incompatible with C++98"
   warnings, a gcc-style warning flag has reached clang-cl.
+
+### The oracle reports tiny floats as 0.0
+
+- **Symptom:** `compare.py` reports values like `1e-45 vs 0.0` or `4.9e-39 vs 0.0` in
+  `.sculpt_mask` or `position`.
+- **Cause:** the values are float32 denormals. Blender keeps their bits, but it runs with
+  denormals-are-zero enabled, so any float conversion inside Blender's Python flushes them
+  to zero. That includes `foreach_get` into a list and `numpy` `tolist()`.
+- **Fix:** `dump_mesh.py` reads floats into float32 numpy buffers and writes their bit
+  patterns (`{"f32bits": [...]}`), and `compare.py` decodes them outside Blender.
+- **How to spot it next time:** if Blender says 0.0 and blendex says something below
+  1.2e-38, the value is a denormal. Read it with `numpy` and `.view(numpy.uint32)`.
+
+### A negative zero compares unequal after a JSON round trip
+
+- **Symptom:** a bit-exact compare reports `0 vs -0.0`.
+- **Cause:** JSON `-0` is valid, but Python's `json` (and most parsers) read it as the
+  integer 0 and lose the sign.
+- **Fix:** `JsonWriter` writes negative zero as `-0.0`.
+- **How to spot it next time:** check the raw text of the output for `-0` followed by a
+  `,` or `]`.
+
+### The linker cannot write blendex.exe ("permission denied")
+
+- **Symptom:** `lld-link: error: failed to write output 'src\blendex.exe': permission
+  denied`. No running `blendex.exe` shows up in the process list.
+- **Cause:** something still holds the executable open, such as a long query run from
+  another shell, or an antivirus scan.
+- **Fix:** rename the old file (`mv blendex.exe blendex.old.exe`; Windows allows renaming
+  a file that is in use), then build again.
+- **How to spot it next time:** if the build's last line is this error, the code compiled
+  and only the final copy failed.
+
+### Literal newlines appear inside C string literals after a scripted edit
+
+- **Symptom:** a build error such as `expected expression` on a line that ends in the
+  middle of a `"...` string.
+- **Cause:** a Python edit run through a bash heredoc turned `\n` inside a C string into
+  a real newline.
+- **Fix:** use the Edit tool for any text containing backslashes, or a raw string in the
+  Python script.
+- **How to spot it next time:** `grep -n '"[^"]*$' file.cc` finds lines with an unclosed
+  string.
+
+### A synthetic file from blend_builder fails to open, or a layer comes out unsupported
+
+- **Symptom:** `BlendFile::from_bytes` fails on a fixture (`f.is_ok() failed`, often
+  followed by a crash in the test). Or a layer in the fixture shows up in `unsupported`
+  with its type name.
+- **Cause:**
+  - **Open failure:** `BlendBuilder::add_struct` requires every member type to be
+    declared before it. A pointer to a struct declared later (`Key *key`) or to the
+    struct itself (`KeyBlock *next`) breaks the SDNA.
+  - **Unsupported layer:** a CustomData layer's type is matched by its data block's struct
+    name. Raw layers (face maps, paint masks) must be written as Blender writes them, with
+    SDNA index 0. A block typed as some other struct does not match.
+- **Fix:** declare such pointers as `void *`, since the target block's own SDNA index
+  decides what it holds. Write raw layer data with SDNA index 0.
+- **How to spot it next time:** check the fixture's `add_struct` order. For a layer, run
+  `blendex query FILE '$blocks'` on the built bytes and compare the data block's `struct`
+  with the layer type's entry in `src/format/cd_types.cc`.

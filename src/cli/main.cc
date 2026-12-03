@@ -23,7 +23,9 @@ const char *const USAGE =
     "  info    FILE                 header, version, compression, ID counts\n"
     "  query   FILE EXPR [options]  evaluate a query, print JSON (docs/query.md)\n"
     "          --depth N --max-items N --full --compact --query-file PATH|-\n"
-    "  export  mesh FILE [NAME...]  export meshes in the normalized model\n"
+    "  export  mesh FILE [NAME...]  export meshes in the normalized model "
+    "(docs/data-model.md)\n"
+    "          --max-items N --compact\n"
     "  dna     FILE [STRUCT]        print the file's SDNA schema\n"
     "\n"
     "  --version                    print the version\n"
@@ -74,12 +76,6 @@ int report(const bx::Status &st)
   }
 }
 
-int not_implemented(const char *command, const char *milestone)
-{
-  return report(bx::Status::error(
-      bx::ErrorCode::Usage, "'%s' is not implemented yet (%s)", command, milestone));
-}
-
 } // namespace
 
 int main(int argc, char **argv)
@@ -106,7 +102,8 @@ int main(int argc, char **argv)
     return st.is_ok() ? EXIT_OK : report(st);
   }
   if (!strcmp(command, "export")) {
-    return not_implemented(command, "milestone 5");
+    const bx::Status st = bx::cli::run_export(argc - 2, argv + 2);
+    return st.is_ok() ? EXIT_OK : report(st);
   }
 
   return report(bx::Status::error(bx::ErrorCode::Usage, "unknown command '%s'", command));

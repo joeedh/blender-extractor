@@ -44,10 +44,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - The implementation plan is `docs/plans/implementation-plan.md`. It records verified facts
   about the `.blend` format, litestl's limits and the corpus, and it lists the milestones.
   Read it before writing code.
-- Milestones 1 to 4 are done: scaffold, container layer, views and output, query.
-  - `blendex info`, `blendex dna` and `blendex query` work. The query language is
-    described in `docs/query.md`, and its design record is `docs/plans/m4-query.md`.
-  - `export` reports "not implemented yet" (milestone 5).
+- Milestones 1 to 6 are done: scaffold, container layer, views and output, query, mesh
+  export (the MVP), and coverage (shape key settings, face maps).
+  - `blendex info`, `dna`, `query` and `export mesh` work. The query language is described
+    in `docs/query.md`; the export model in `docs/data-model.md`. Design records are in
+    `docs/plans/m4-query.md`, `docs/plans/m5-mesh-export.md` and
+    `docs/plans/m6-coverage.md`.
+  - **Mesh oracle:** `python tests/oracle/run.py` checks `export mesh` against Blender 5.3
+    (installed at `C:/Program Files/Blender Foundation/Blender 5.3`). It runs the 10 MVP
+    files by default; pass file names or `--list FILE` for others. Not part of ctest.
+  - **Face-map oracle:** `python tests/oracle/face_maps/run.py` patches copies of corpus
+    files to add face maps (no corpus file has any) and runs the mesh oracle on them.
 
 ## Build and test
 
@@ -106,6 +113,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     stream, steps, selectors, predicates), `functions`, `write` (`run_query`), and
     `id_types` (source words).
   - `src/value/schema.*`: a struct's DNA definition as JSON (`dna` and `$dna.X`).
+  - `src/export/mesh/`: mesh export.
+    - `model.*`, `model_json.*`: the normalized model and its JSON.
+    - `read.*`: struct-member columns and CustomData layer lists.
+    - `adapt_*.cc`: one source adapter per storage shape (legacy structs, generic
+      layers, 5.x attribute storage, deform and shape keys, metadata), run in order by
+      `build.cc`.
+    - `rules/`: the changes in meaning that the schema does not show. Each is checked
+      against the oracle.
   - `src/cli/`: one file per subcommand.
   - The format as blendex reads it is described in `docs/format.md`.
 - **`extern/`:**

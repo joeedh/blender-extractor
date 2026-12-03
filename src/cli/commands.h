@@ -18,6 +18,8 @@ struct CommonOptions {
   bool pretty = true;
   /** Lists longer than this are cut short and marked as elided. */
   int max_items = 64;
+  /** True when `--max-items` was given (export elides only then). */
+  bool max_items_set = false;
   /** Levels of nested data to write (query). */
   int depth = 2;
   /** Never elide (query). */
@@ -39,5 +41,6 @@ Status parse_common(int argc,
 Status run_info(int argc, char **argv);
 Status run_dna(int argc, char **argv);
 Status run_query(int argc, char **argv);
+Status run_export(int argc, char **argv);
 
 } // namespace bx::cli

@@ -94,4 +94,15 @@ cd_type_lookup(int type, int file_version, std::string_view block_struct)
   return nullptr;
 }
 
+const CdTypeInfo *cd_type_for_version(int type, int file_version)
+{
+  for (const CdTypeInfo &t : k_types) {
+    if (t.type == type && file_version >= t.min_version && file_version <= t.max_version)
+    {
+      return &t;
+    }
+  }
+  return nullptr;
+}
+
 } // namespace bx

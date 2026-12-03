@@ -133,7 +133,8 @@ void test_layout(Endian endian, int ptr, HeaderStyle style)
   expect_error("mesh | bogus", "unknown function 'bogus'");
   expect_error("mesh[\"Cube\"", "expected ']'");
   expect_error("mesh[\"Cube\"].totvert.x", "cannot take '.x' of a value");
-  expect_error("mesh | export(mesh)", "milestone 5");
+  expect_error("$file | export(mesh)", "takes mesh IDs");
+  expect_error("mesh[0] | export(object)", "export(mesh)");
 }
 
 } // namespace

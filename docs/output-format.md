@@ -10,7 +10,7 @@ covers how file data is written. Code: `src/value/json_writer.*` (the writer) an
 
 | Data | JSON |
 |---|---|
-| Integer and float members | numbers; floats use the shortest text that round-trips |
+| Integer and float members | numbers; floats use the shortest text that round-trips, and negative zero is written `-0.0` so parsers keep its sign |
 | NaN, ±infinity | the strings `"NaN"`, `"Infinity"`, `"-Infinity"` |
 | `bool` members | `true` / `false` |
 | `char name[N]` | a string, cut at the first NUL. Invalid UTF-8 becomes U+FFFD |

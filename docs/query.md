@@ -114,8 +114,8 @@ stream.
     `object[type == 1] | first`.
 - **Typed data:** CustomData layer `data` is typed from the layer type, so `data[0]` is a
   number or a vector. A `char *` is a string.
-- **Not typed yet:** 5.x `AttributeArray.data` is still raw bytes until milestone 5 adds
-  attribute typing. Use `| raw`, or `| as(Struct)` for struct data.
+- **Not typed:** 5.x `AttributeArray.data` is raw bytes, because its type is stored in the
+  `Attribute` that points to it. Use `| export(mesh)` for typed values, or `| raw`.
 
 ## Predicates
 
@@ -149,6 +149,7 @@ stream.
 | `schema` | for each struct: its DNA definition |
 | `raw` | for each value: `{offset, size, block, hex}`, the bytes as stored (hex elided past 4 × `--max-items` bytes) |
 | `as(Struct)` | for each value: the same bytes read as `Struct`. A raw pointer target becomes an array of them |
+| `export(mesh)` | for each mesh ID: the mesh in the normalized model of `data-model.md` (`object[type == 1].data \| export(mesh)`) |
 
 - **`count` vs `len`:** `mesh["Body"].mvert | count` is 1, because the stream holds one
   array. `mesh["Body"].mvert | len` is the vertex count, and so is

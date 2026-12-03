@@ -13,6 +13,23 @@ add_library(bx_core STATIC
   fileio/file_bytes.cc
   fileio/endian_reader.h
   fileio/file_bytes.h
+  export/mesh/adapt.h
+  export/mesh/adapt_deform.cc
+  export/mesh/adapt_generic.cc
+  export/mesh/adapt_legacy.cc
+  export/mesh/adapt_face_maps.cc
+  export/mesh/adapt_metadata.cc
+  export/mesh/adapt_storage.cc
+  export/mesh/build.cc
+  export/mesh/build.h
+  export/mesh/model.cc
+  export/mesh/model.h
+  export/mesh/model_json.cc
+  export/mesh/model_json.h
+  export/mesh/read.cc
+  export/mesh/read.h
+  export/mesh/rules/rules.cc
+  export/mesh/rules/rules.h
   format/aliases.cc
   format/aliases.h
   format/blocks.cc
@@ -55,7 +72,7 @@ elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
 endif()
 
 if(NOT BLENDEX_WASM)
-  add_executable(blendex cli/main.cc cli/commands.h cli/common.cc cli/dna.cc cli/info.cc cli/query.cc)
+  add_executable(blendex cli/main.cc cli/commands.h cli/common.cc cli/dna.cc cli/export.cc cli/info.cc cli/query.cc)
   target_link_libraries(blendex PRIVATE bx_core)
   target_compile_definitions(blendex PRIVATE BLENDEX_VERSION="${PROJECT_VERSION}")
 endif()

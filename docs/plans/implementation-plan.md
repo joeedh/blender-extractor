@@ -631,6 +631,35 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
   - Known gap: 5.x `AttributeArray.data` prints as bytes until milestone 5 types
     attributes from `Attribute.data_type`.
 
+- **Milestone 5 (mesh export, MVP): done, 2026-12-02.**
+  - The detailed plan, its pressure test and the final rules are in
+    `docs/plans/m5-mesh-export.md`. The user documentation is `docs/data-model.md`.
+  - **Oracle:** all 10 MVP files match Blender 5.3 exactly (278 meshes).
+    - So do all 100 corpus files that Blender 5.3 can load (6,576 meshes).
+    - They cover 2.80 to 5.3, shape keys, colors, skin, and 4.x and 5.x storage.
+    - Run `python tests/oracle/run.py`.
+  - **Tests:** `test_export_mesh` (synthetic legacy mesh in two layouts, plus the rules)
+    and `test_corpus_export` (invariants for every mesh of all 102 files).
+  - **Deviations from the plan above:**
+    - Library overrides are listed, not exported.
+    - The oracle writes float32 bit patterns.
+    - DragonPrincess and FemaleCharTest1 are out of the oracle set, because Blender 5.3
+      cannot load them.
+    - Face maps, shape key `mute`/`interpolation` and MFace-only meshes wait for
+      milestone 6.
+
+- **Milestone 6 (coverage): done, 2026-12-02.**
+  - The gate (oracle green on the coverage set) was already met at the end of milestone
+    5. This milestone closed the gaps that milestone 5 deferred. The record is in
+    `docs/plans/m6-coverage.md`.
+  - **Shape keys:** `relative`, `eval_time`, and per key `frame`, `mute` and
+    `interpolation`. `shape_keys` is now an object, or `null`.
+  - **Face maps:** converted the way Blender 5.3 does it, including its rename rules.
+    No corpus file has face maps, so this was checked on patched copies of corpus
+    files, which all match (`tests/oracle/face_maps/run.py`).
+  - **Fix:** generic layers left in CustomData by 5.1+ files are ignored, as Blender does.
+  - MFace-only meshes stay in milestone 8.
+
 ## Decisions (user, 2026-12-02)
 
 - **"Delayed parsing of library blocks"** means Blender data blocks (IDs and their DATA),

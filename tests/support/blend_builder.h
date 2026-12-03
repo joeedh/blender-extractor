@@ -109,6 +109,11 @@ public:
   {
     return ptr_;
   }
+  /** The three-digit version in a legacy header ("280"); the default is "405". */
+  void set_version(const char *v)
+  {
+    memcpy(version_, v, 3);
+  }
   BytesOut out() const
   {
     return BytesOut(endian_);
@@ -167,7 +172,7 @@ public:
       o.raw("BLENDER", 7);
       o.put<uint8_t>(ptr_ == 4 ? '_' : '-');
       o.put<uint8_t>(endian_ == Endian::Little ? 'v' : 'V');
-      o.raw("405", 3);
+      o.raw(version_, 3);
     } else {
       o.raw("BLENDER17-01v0500", 17);
     }
@@ -190,6 +195,7 @@ public:
   }
 
 private:
+  char version_[4] = "405";
   struct TypeSpec {
     util::string name;
     int size;

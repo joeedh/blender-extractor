@@ -1,5 +1,7 @@
 /* Writing query results: one item, and the whole stream (`run_query`). */
 
+#include "export/mesh/build.h"
+#include "export/mesh/model_json.h"
 #include "query/eval.h"
 #include "query/parser.h"
 #include "value/schema.h"
@@ -286,6 +288,12 @@ void write_item(const Evaluator &ev,
   case Item::Kind::File:
     write_file_summary(w, f);
     return;
+  case Item::Kind::MeshExport: {
+    mesh::JsonOptions jo;
+    jo.max_items = opts.full ? -1 : opts.max_items;
+    mesh::write_mesh_json(w, mesh::export_mesh(f, it.index), jo);
+    return;
+  }
   }
 }
 

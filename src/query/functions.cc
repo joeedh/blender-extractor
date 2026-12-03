@@ -1,6 +1,7 @@
 /* The functions applied after `|`: count, first, len, keys, values, schema, raw, as(),
  * export(). */
 
+#include "export/mesh/build.h"
 #include "format/aliases.h"
 #include "query/eval.h"
 
@@ -174,11 +175,34 @@ Status Evaluator::functions(Stream &io)
         return error(fn.col, "'as' needs data from the file");
       }
     } else if (name == "export") {
-      return error(fn.col, "export() is not implemented yet (milestone 5)");
+      const std::string_view what = fn.has_arg ? q_.str(fn.arg) : std::string_view();
+      if (what != "mesh") {
+        return error(fn.col, "export needs a type; the only one so far is export(mesh)");
+      }
+      for (const Item &it : io.items) {
+        const int32_t b = it.kind == Item::Kind::Struct ? it.s.owner() : -1;
+        const bool is_id = b >= 0 && it.s.offset() == size_t(file_.blocks()[b].offset);
+        if (!is_id || file_.id_code(file_.blocks()[b]) != BlockCode::id('M', 'E')) {
+          return error(fn.col,
+                       "export(mesh) takes mesh IDs, such as mesh[*] or object[*].data");
+        }
+        if (!mesh::is_exportable_mesh(file_, b)) {
+          return error(
+              fn.col,
+              "mesh '%.*s' is linked or a library override; it has no data of its "
+              "own in this file",
+              int(file_.id_name(file_.blocks()[b]).size()) - 2,
+              file_.id_name(file_.blocks()[b]).data() + 2);
+        }
+        Item r;
+        r.kind = Item::Kind::MeshExport;
+        r.index = b;
+        out.append(r);
+      }
     } else {
       return error(fn.col,
                    "unknown function '%.*s'; the functions are: count, first, len, keys, "
-                   "values, schema, raw, as(Struct)",
+                   "values, schema, raw, as(Struct), export(mesh)",
                    int(name.size()),
                    name.data());
     }

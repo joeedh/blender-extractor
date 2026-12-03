@@ -24,6 +24,7 @@ Status parse_common(int argc,
         return Status::error(ErrorCode::Usage, "--max-items needs a non-negative number");
       }
       opts.max_items = int(v);
+      opts.max_items_set = true;
     } else if (!strcmp(a, "--depth")) {
       char *end = nullptr;
       const long v = i + 1 < argc ? strtol(argv[++i], &end, 10) : -1;
