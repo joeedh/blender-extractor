@@ -197,8 +197,8 @@ const char *kind_desc(const Item &it)
     return "raw bytes";
   case Item::Kind::File:
     return "the file summary";
-  case Item::Kind::MeshExport:
-    return "an exported mesh";
+  case Item::Kind::Export:
+    return "an exported ID";
   }
   return "a value";
 }

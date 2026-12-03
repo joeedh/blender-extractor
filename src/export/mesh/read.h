@@ -7,6 +7,7 @@
 
 #include "blend/blend_file.h"
 #include "blend/view.h"
+#include "export/fields.h"
 #include "export/mesh/model.h"
 #include "format/cd_types.h"
 
@@ -64,12 +65,9 @@ void collect_layers(const BlendFile &f,
                     Domain d,
                     util::Vector<CdLayer, 16> &out);
 
-/** An integer member of `s`, or `fallback` when the member does not exist. */
-int64_t get_int(const StructView &s, std::string_view name, int64_t fallback = 0);
-/** A char-array member of `s` as a string, or "". */
-std::string_view get_str(const StructView &s, std::string_view name);
-/** The target of pointer member `name`, or a null target. */
-Target get_ptr(const StructView &s, std::string_view name);
+using exporter::get_int;
+using exporter::get_ptr;
+using exporter::get_str;
 
 /** A CD type's name for `unsupported`: the table name, or "CD_<n>" when unknown. */
 util::string cd_type_label(const CdLayer &l);

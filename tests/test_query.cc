@@ -134,7 +134,8 @@ void test_layout(Endian endian, int ptr, HeaderStyle style)
   expect_error("mesh[\"Cube\"", "expected ']'");
   expect_error("mesh[\"Cube\"].totvert.x", "cannot take '.x' of a value");
   expect_error("$file | export(mesh)", "takes mesh IDs");
-  expect_error("mesh[0] | export(object)", "export(mesh)");
+  expect_error("mesh[0] | export(object)", "takes object IDs");
+  expect_error("mesh[0] | export(scene)", "export(armature)");
 }
 
 } // namespace

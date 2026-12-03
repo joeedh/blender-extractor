@@ -5,8 +5,9 @@ depend on the Blender version that wrote the file. A mesh saved by 2.80 and the 
 saved by 5.3 export to the same thing, matching what Blender 5.3 shows when it loads
 either file.
 
-So far the model covers meshes. The JSON conventions (typed bulk envelopes, elision,
-`-0.0`) are those of `output-format.md`.
+This file covers meshes. Objects, collections, scenes and armatures are in
+`data-model-scene.md`. The JSON conventions (typed bulk envelopes, elision, `-0.0`) are
+those of `output-format.md`.
 
 ## `blendex export mesh`
 

@@ -1,5 +1,6 @@
 #include "export/mesh/build.h"
 
+#include "export/document.h"
 #include "export/mesh/adapt.h"
 #include "export/mesh/rules/rules.h"
 
@@ -42,21 +43,6 @@ void permute_faces(const Ctx &c, Attribute &a)
   a.data = std::move(moved);
 }
 
-int32_t override_reference(const BlendFile &f, int32_t block)
-{
-  const StructView me = id_view(f, block);
-  std::optional<FieldView> id = me.field("id");
-  if (!id || id->kind() != MemberKind::Struct) {
-    return -1;
-  }
-  const Target ov = get_ptr(id->as_struct(), "override_library");
-  if (ov.shape != Target::Shape::Structs) {
-    return -1;
-  }
-  const Target ref = get_ptr(target_struct(f, ov, 0), "reference");
-  return ref.found() ? ref.block : -1;
-}
-
 /* Every element stores at least 4 bytes somewhere in the file (a position, an edge's
  * vertex pair, a corner's vertex, a face offset), so larger counts are corrupt. This
  * also bounds every buffer sized from a count, which on wasm32 could wrap size_t. */
@@ -73,9 +59,7 @@ static bool counts_plausible(const BlendFile &f, const Mesh &m)
 
 bool is_exportable_mesh(const BlendFile &f, int32_t block)
 {
-  const BlockInfo &info = f.blocks()[block];
-  return f.id_code(info) == BlockCode::id('M', 'E') && info.library < 0 &&
-         f.block_struct_name(info) == "Mesh" && override_reference(f, block) < 0;
+  return exporter::is_exportable(f, block, MESH_KIND);
 }
 
 Mesh export_mesh(const BlendFile &f, int32_t block)

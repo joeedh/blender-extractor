@@ -120,6 +120,23 @@ describe('without the corpus', () => {
     assert.equal(doc.buffer?.bytes, 0)
   })
 
+  test('objects and armatures export from a synthetic file', () => {
+    using f = bx.open(minimalBlend(), 'tiny.blend')
+    const objects = f.exportObjects()
+    assert.deepEqual(objects.objects, [])
+    assert.deepEqual(objects.collections, [])
+    assert.deepEqual(objects.scenes, [])
+    assert.deepEqual(f.exportArmatures().armatures, [])
+    assert.throws(
+      () => f.exportTo({text() {}}, [], {kind: 'object', buffers: true}),
+      (e: unknown) => e instanceof BlendexError && e.code === 'usage'
+    )
+    assert.throws(
+      () => f.exportText([], {kind: 'scene' as any}),
+      (e: unknown) => e instanceof BlendexError && e.code === 'usage' && /scene/.test(e.message)
+    )
+  })
+
   test('a bad query is a query error', () => {
     using f = bx.open(minimalBlend())
     assert.throws(
@@ -246,6 +263,9 @@ describe('with the corpus: the same output as blendex.exe', () => {
       same(f.query('object[*]', {pretty: false}), cli(['query', path!, 'object[*]', '--compact']), 'query object[*]')
       same(f.query('mesh[*].name'), cli(['query', path!, 'mesh[*].name']), 'query mesh[*].name')
       same(f.exportText([], {pretty: false}), cli(['export', 'mesh', path!, '--compact']), 'export')
+      for (const kind of ['object', 'armature'] as const) {
+        same(f.exportText([], {kind, pretty: false}), cli(['export', kind, path!, '--compact']), `export ${kind}`)
+      }
 
       const dir = mkdtempSync(join(tmpdir(), 'blendex-test-'))
       try {
@@ -281,6 +301,11 @@ describe('with the corpus: the same output as blendex.exe', () => {
     const names: string[] = JSON.parse(f.query('mesh[*].name', {pretty: false}))
     const pick = names.slice(0, 2)
     same(f.exportText(pick, {pretty: false}), cli(['export', 'mesh', one!, ...pick, '--compact']), 'named export')
+    same(f.exportText([], {kind: 'armature'}), cli(['export', 'armature', one!]), 'pretty armature export')
+    const rig = f.exportObjects(['Armature'])
+    assert.equal(rig.objects.length, 1)
+    assert.equal(rig.objects[0].type, 'armature')
+    assert.ok(rig.objects[0].pose.length > 0)
   })
 })
 

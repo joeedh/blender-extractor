@@ -2,7 +2,7 @@
 
 #include "base/byte_sink.h"
 #include "blend/info.h"
-#include "export/mesh/document.h"
+#include "export/kinds.h"
 #include "export/mesh/model.h"
 #include "query/eval.h"
 #include "value/json_writer.h"
@@ -200,10 +200,27 @@ bool Blend::query(uint32_t out,
   return finish(st, sink);
 }
 
-bool Blend::exportMesh(
-    uint32_t out, const util::string &names, int32_t maxItems, bool pretty, bool buffers)
+bool Blend::exportData(uint32_t out,
+                       const util::string &kind,
+                       const util::string &names,
+                       int32_t maxItems,
+                       bool pretty,
+                       bool buffers)
 {
   g_last_error = util::string();
+  bx::exporter::Kind k;
+  if (!bx::exporter::parse_kind(view_of(kind), k)) {
+    return finish(bx::Status::error(bx::ErrorCode::Usage,
+                                    "unknown export kind '%s'; the kinds are %s",
+                                    kind.c_str(),
+                                    bx::exporter::kind_list()),
+                  ForeignSink(out));
+  }
+  if (buffers && k != bx::exporter::Kind::Mesh) {
+    return finish(
+        bx::Status::error(bx::ErrorCode::Usage, "buffers apply to mesh exports only"),
+        ForeignSink(out));
+  }
   util::Vector<std::string_view, 8> list;
   const std::string_view all = view_of(names);
   for (size_t at = 0; at < all.size();) {
@@ -219,8 +236,8 @@ bool Blend::exportMesh(
   bx::Status st;
   {
     bx::JsonWriter w(&sink, pretty);
-    st = bx::mesh::write_export(
-        w, file_, view_of(name_), {list.data(), size_t(list.size())}, jopts);
+    st = bx::exporter::write_document(
+        w, file_, k, view_of(name_), {list.data(), size_t(list.size())}, jopts);
     if (st.is_ok()) {
       w.finish();
     }
@@ -240,7 +257,7 @@ const types::Struct<Blend> *Blend::defineBindings()
   BIND_STRUCT_METHOD(
       st, query, MARGS("out", "expr", "depth", "maxItems", "full", "pretty"));
   BIND_STRUCT_METHOD(
-      st, exportMesh, MARGS("out", "names", "maxItems", "pretty", "buffers"));
+      st, exportData, MARGS("out", "kind", "names", "maxItems", "pretty", "buffers"));
   return st;
 }
 

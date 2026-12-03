@@ -16,6 +16,31 @@ add_library(bx_core STATIC
   fileio/file_bytes.cc
   fileio/endian_reader.h
   fileio/file_bytes.h
+  export/document.cc
+  export/document.h
+  export/fields.cc
+  export/fields.h
+  export/kinds.cc
+  export/kinds.h
+  export/names.cc
+  export/names.h
+  export/enum_names.inc
+  export/transform.cc
+  export/transform.h
+  export/armature/bones.cc
+  export/armature/build.cc
+  export/armature/build.h
+  export/armature/json.cc
+  export/armature/json.h
+  export/armature/model.h
+  export/armature/bones.h
+  export/object/build.cc
+  export/object/build.h
+  export/object/json.cc
+  export/object/json.h
+  export/object/model.h
+  export/object/rules.cc
+  export/object/rules.h
   export/mesh/adapt.h
   export/mesh/adapt_deform.cc
   export/mesh/adapt_generic.cc

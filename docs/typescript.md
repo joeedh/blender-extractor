@@ -31,6 +31,8 @@ file.query('mesh[*].name')               // a query result, as text (docs/query.
 file.exportText(['Body'])                // `blendex export mesh FILE Body`, as text
 const doc = file.exportMeshes()          // parsed, with typed arrays (buffer mode)
 doc.meshes[0].topology.corner_verts.data // an Int32Array
+file.exportObjects()                     // `blendex export object`, parsed
+file.exportText([], {kind: 'armature'})  // `blendex export armature`, as text
 ```
 
 - **`loadBlendex(wasmBytes)`** instantiates a module. Each module has its own memory, and
@@ -44,7 +46,8 @@ doc.meshes[0].topology.corner_verts.data // an Int32Array
 - **Text results:**
   - `info({pretty, maxItems})`;
   - `query(expr, {depth, maxItems, full, pretty})`;
-  - `exportText(names, {maxItems, pretty})`.
+  - `exportText(names, {kind, maxItems, pretty})`, where `kind` is `'mesh'` (the
+    default), `'object'` or `'armature'`.
 
   Their defaults are the CLI's.
 - **`exportMeshes(names, {buffers})`** returns the export document, parsed.
@@ -53,7 +56,10 @@ doc.meshes[0].topology.corner_verts.data // an Int32Array
     type's component count: `Float32Array` for float types, `Int32Array`, `Int16Array`,
     `Int8Array`, or `Uint8Array` for `bool`, `color_byte` and `string`.
   - **With `buffers: false`** it is `JSON.parse` of the JSON export.
-- **Streaming:** `infoTo`, `queryTo` and `exportMeshesTo` pass the output to an
+- **`exportObjects(names)` and `exportArmatures(names)`** return the object and
+  armature documents (`data-model-scene.md`), parsed. They have no buffer mode.
+- **Streaming:** `infoTo`, `queryTo` and `exportTo` (with `kind`; `exportMeshesTo` is
+  the mesh shorthand) pass the output to an
   `OutputSink` as it is written:
   - `text(bytes)` receives JSON in chunks of about 1 MiB;
   - `binary(bytes)` receives the buffer-mode stream.

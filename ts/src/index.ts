@@ -1,6 +1,6 @@
 /**
  * blendex for JavaScript: open a .blend file from bytes, then run `info`, `query` and
- * `export mesh` on it, with the same output as the CLI (docs/typescript.md).
+ * `export` on it, with the same output as the CLI (docs/typescript.md).
  *
  * This module is a thin layer over the bindings litestl generates (`blendex-generated/`);
  * all marshalling is litestl's. It adds loading, input buffers, collecting the streamed
@@ -53,12 +53,17 @@ export interface QueryOptions extends InfoOptions {
   full?: boolean
 }
 
+/** The kinds of export document (docs/data-model.md). */
+export type ExportKind = 'mesh' | 'object' | 'armature'
+
 export interface ExportOptions {
+  /** Which document exportText() and exportTo() write (default 'mesh'). */
+  kind?: ExportKind
   /** Indented output (default true for text, false for parsed exports). */
   pretty?: boolean
-  /** Elide bulk arrays longer than this (default: never). Ignored with `buffers`. */
+  /** Elide mesh bulk arrays longer than this (default: never). Ignored with `buffers`. */
   maxItems?: number
-  /** Buffer mode: bulk arrays go to `binary` instead of into the JSON. */
+  /** Buffer mode, meshes only: bulk arrays go to `binary` instead of into the JSON. */
   buffers?: boolean
 }
 
@@ -77,6 +82,24 @@ export interface ExportDocument {
   meshes: any[]
   linked: any[]
   buffer?: {bytes: number}
+}
+
+/** The `export object` document (docs/data-model.md). */
+export interface ObjectDocument {
+  file: string
+  blender: string
+  objects: any[]
+  collections: any[]
+  scenes: any[]
+  linked: any[]
+}
+
+/** The `export armature` document (docs/data-model.md). */
+export interface ArmatureDocument {
+  file: string
+  blender: string
+  armatures: any[]
+  linked: any[]
 }
 
 export interface InputView {
@@ -287,23 +310,24 @@ export class BlendFile {
     )
   }
 
-  /** The export document as JSON text, as `blendex export mesh` writes it. Every mesh
-   * when `names` is empty. With `buffers`, use exportMeshes() or exportMeshesTo(). */
+  /** An export document as JSON text, as `blendex export KIND` writes it (`opts.kind`,
+   * default 'mesh'). Every ID of the kind when `names` is empty. With `buffers`, use
+   * exportMeshes() or exportTo(). */
   exportText(names: string[] = [], opts: ExportOptions = {}): string {
     if (opts.buffers) {
       throw new BlendexError('usage', 'exportText() has no buffers; use exportMeshes()')
     }
     const c = new Collector()
-    this.exportMeshesTo(c, names, opts)
+    this.exportTo(c, names, opts)
     return c.textString()
   }
 
-  /** The export document, parsed. In buffer mode (the default here), bulk arrays are
-   * typed arrays over one ArrayBuffer instead of JSON arrays. */
+  /** The mesh export document, parsed. In buffer mode (the default here), bulk arrays
+   * are typed arrays over one ArrayBuffer instead of JSON arrays. */
   exportMeshes(names: string[] = [], opts: ExportOptions = {}): ExportDocument {
     const buffers = opts.buffers ?? true
     const c = new Collector()
-    this.exportMeshesTo(c, names, {...opts, pretty: opts.pretty ?? false, buffers})
+    this.exportTo(c, names, {...opts, kind: 'mesh', pretty: opts.pretty ?? false, buffers})
     const doc = JSON.parse(c.textString())
     if (!buffers) {
       return doc
@@ -311,13 +335,36 @@ export class BlendFile {
     return attachBuffers(doc, concat(c.binary_).buffer as ArrayBuffer)
   }
 
-  exportMeshesTo(out: OutputSink, names: string[] = [], opts: ExportOptions = {}): void {
+  /** The object export document, parsed: objects, collections and scenes. */
+  exportObjects(names: string[] = []): ObjectDocument {
+    return JSON.parse(this.exportText(names, {kind: 'object', pretty: false}))
+  }
+
+  /** The armature export document, parsed. */
+  exportArmatures(names: string[] = []): ArmatureDocument {
+    return JSON.parse(this.exportText(names, {kind: 'armature', pretty: false}))
+  }
+
+  /** Streams an export document (`opts.kind`, default 'mesh') to `out`. */
+  exportTo(out: OutputSink, names: string[] = [], opts: ExportOptions = {}): void {
     if (names.some((n) => n.includes('\0'))) {
-      throw new BlendexError('usage', 'mesh names cannot contain NUL')
+      throw new BlendexError('usage', 'names cannot contain NUL')
     }
     this.module.stream(out, (h) =>
-      this.blend.exportMesh(h, names.join('\0'), opts.maxItems ?? -1, opts.pretty ?? true, opts.buffers ?? false)
+      this.blend.exportData(
+        h,
+        opts.kind ?? 'mesh',
+        names.join('\0'),
+        opts.maxItems ?? -1,
+        opts.pretty ?? true,
+        opts.buffers ?? false
+      )
     )
+  }
+
+  /** exportTo() for meshes. */
+  exportMeshesTo(out: OutputSink, names: string[] = [], opts: ExportOptions = {}): void {
+    this.exportTo(out, names, {...opts, kind: 'mesh'})
   }
 
   [Symbol.dispose](): void {

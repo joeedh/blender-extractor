@@ -99,3 +99,29 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
 - **How to spot it next time:** `allocation error` on stderr. Watch
   `Blendex.memorySize()`: wasm memory never shrinks, so a module that ran a big export
   keeps that memory until it is reloaded.
+
+### A ListBase shows only its first item (modifiers, constraints...)
+
+- **Symptom:** `object["Belt"].modifiers[*].name` lists one modifier where Blender shows
+  five. Predicates through such lists (`object[modifiers.type == 8]`) miss later items.
+- **Cause:** `ListIter` read the `next` pointer only when an item's first member was a
+  pointer. Items such as `SubsurfModifierData` start with an embedded `ModifierData
+  modifier`, whose own first member is `next`, so iteration stopped after one item.
+- **Fix:** `ListIter::next` descends through leading embedded structs at offset 0 to
+  find `next`. Regression test: `test_embedded_next` in `tests/test_views.cc`.
+- **How to spot it next time:** compare a list's length in blendex
+  (`... .modifiers | len`) with Blender's, on a file where the list holds subclasses.
+
+### Every TypeScript call fails with "unknown struct blendex::InputBuffer"
+
+- **Symptom:** after unrelated C++ changes, every TS test fails at `open()` with
+  `constructWith: unknown struct ...`. The bindings generate fine, and the native tests pass.
+- **Cause:** a litestl TS runtime bug. `createWasmHelpers` reads the binding-info offsets
+  through a `HEAP32` view made before calling `LSTL_GetBindingInfo()`. That call
+  allocates. Once the module's static data grew enough, the allocation grew memory and
+  detached the view, so every offset read as `undefined` and every descriptor loaded
+  with type 0.
+- **Fix:** refresh the views right after the call (litestl PR #26).
+- **How to spot it next time:** load the module and print `bindingInfo.Offsets.Base.type`.
+  If it is `undefined` while the descriptor words in memory look right, a view was stale.
+  Suspect stale views whenever a failure appears only after the wasm binary grows.

@@ -29,13 +29,13 @@ struct Item {
     String,   ///< `str` (a view into the file or the query)
     Bool,     ///< `i`
     Null,
-    Block,      ///< `index`: a block summary
-    DnaStruct,  ///< `index`: a struct name and size
-    Schema,     ///< `index`: a struct definition
-    Keys,       ///< `s`: member names of a struct
-    Raw,        ///< `offset`, `size`, `index` (block or -1): bytes as hex
-    File,       ///< the file summary
-    MeshExport, ///< `index`: a mesh ID block, written in the normalized model
+    Block,     ///< `index`: a block summary
+    DnaStruct, ///< `index`: a struct name and size
+    Schema,    ///< `index`: a struct definition
+    Keys,      ///< `s`: member names of a struct
+    Raw,       ///< `offset`, `size`, `index` (block or -1): bytes as hex
+    File,      ///< the file summary
+    Export,    ///< `index`: an ID block; `i`: its `exporter::Kind`
   };
   Kind kind = Kind::Null;
   StructView s;

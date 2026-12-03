@@ -199,45 +199,6 @@ double column_double(const BlendFile &f, const Column &col, int64_t i, int comp)
   return double(column_int(f, col, i, comp));
 }
 
-int64_t get_int(const StructView &s, std::string_view name, int64_t fallback)
-{
-  std::optional<FieldView> v = s.field(name);
-  if (!v || v->kind() != MemberKind::Primitive || v->is_array()) {
-    return fallback;
-  }
-  return v->as_int();
-}
-
-std::string_view get_str(const StructView &s, std::string_view name)
-{
-  std::optional<FieldView> v = s.field(name);
-  if (!v) {
-    return {};
-  }
-  if (v->is_string()) {
-    return v->as_string();
-  }
-  if (v->kind() == MemberKind::Pointer) {
-    /* A `char *` into a raw block (5.x names). */
-    Target t = v->deref();
-    if (t.found() && t.count > 0) {
-      const EndianReader &r = s.file().reader();
-      const char *p = reinterpret_cast<const char *>(r.bytes().data() + t.offset);
-      return std::string_view(p, strnlen(p, size_t(t.count)));
-    }
-  }
-  return {};
-}
-
-Target get_ptr(const StructView &s, std::string_view name)
-{
-  std::optional<FieldView> v = s.field(name);
-  if (!v || v->kind() != MemberKind::Pointer || v->is_array()) {
-    return {};
-  }
-  return v->deref();
-}
-
 void collect_layers(const BlendFile &f,
                     const StructView &me,
                     const char *member,

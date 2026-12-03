@@ -1,7 +1,7 @@
 /* The functions applied after `|`: count, first, len, keys, values, schema, raw, as(),
  * export(). */
 
-#include "export/mesh/build.h"
+#include "export/kinds.h"
 #include "format/aliases.h"
 #include "query/eval.h"
 
@@ -176,33 +176,41 @@ Status Evaluator::functions(Stream &io)
       }
     } else if (name == "export") {
       const std::string_view what = fn.has_arg ? q_.str(fn.arg) : std::string_view();
-      if (what != "mesh") {
-        return error(fn.col, "export needs a type; the only one so far is export(mesh)");
+      exporter::Kind kind;
+      if (!exporter::parse_kind(what, kind)) {
+        return error(
+            fn.col,
+            "export needs a type: export(mesh), export(object) or export(armature)");
       }
+      const exporter::IdKind &idk = exporter::id_kind(kind);
       for (const Item &it : io.items) {
         const int32_t b = it.kind == Item::Kind::Struct ? it.s.owner() : -1;
         const bool is_id = b >= 0 && it.s.offset() == size_t(file_.blocks()[b].offset);
-        if (!is_id || file_.id_code(file_.blocks()[b]) != BlockCode::id('M', 'E')) {
+        if (!is_id || !exporter::is_kind(file_, b, idk)) {
           return error(fn.col,
-                       "export(mesh) takes mesh IDs, such as mesh[*] or object[*].data");
+                       "export(%s) takes %s IDs, such as %s[*]",
+                       idk.word,
+                       idk.word,
+                       idk.word);
         }
-        if (!mesh::is_exportable_mesh(file_, b)) {
-          return error(
-              fn.col,
-              "mesh '%.*s' is linked or a library override; it has no data of its "
-              "own in this file",
-              int(file_.id_name(file_.blocks()[b]).size()) - 2,
-              file_.id_name(file_.blocks()[b]).data() + 2);
+        if (!exporter::is_exportable(file_, b, idk)) {
+          return error(fn.col,
+                       "%s '%.*s' is linked or a library override; it has no data of its "
+                       "own in this file",
+                       idk.word,
+                       int(file_.id_name(file_.blocks()[b]).size()) - 2,
+                       file_.id_name(file_.blocks()[b]).data() + 2);
         }
         Item r;
-        r.kind = Item::Kind::MeshExport;
+        r.kind = Item::Kind::Export;
         r.index = b;
+        r.i = int64_t(kind);
         out.append(r);
       }
     } else {
       return error(fn.col,
                    "unknown function '%.*s'; the functions are: count, first, len, keys, "
-                   "values, schema, raw, as(Struct), export(mesh)",
+                   "values, schema, raw, as(Struct), export(KIND)",
                    int(name.size()),
                    name.data());
     }

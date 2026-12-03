@@ -260,11 +260,23 @@ StructView ListIter::next()
     return {};
   }
   StructView item = target_struct(file_, t, 0);
-  /* Every list item starts with its `next` pointer. */
-  std::span<const Member> members = item.members();
-  cur_ = !members.empty() && members[0].kind == MemberKind::Pointer
-             ? file_.reader().pointer(item.offset(), file_.header().pointer_size)
-             : 0;
+  /* Every list item starts with its `next` pointer, possibly inside a leading embedded
+   * struct: a `NodesModifierData` starts with `ModifierData modifier`. */
+  StructView head = item;
+  for (int depth = 0; depth < 8; depth++) {
+    std::span<const Member> members = head.members();
+    if (members.empty() || members[0].offset != 0 ||
+        members[0].kind != MemberKind::Struct || members[0].decl.ndims > 0)
+    {
+      break;
+    }
+    head = head.field_at(members[0]).as_struct();
+  }
+  std::span<const Member> members = head.members();
+  cur_ =
+      !members.empty() && members[0].kind == MemberKind::Pointer && members[0].offset == 0
+          ? file_.reader().pointer(item.offset(), file_.header().pointer_size)
+          : 0;
   return item;
 }
 

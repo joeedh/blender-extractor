@@ -544,9 +544,12 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
 7. **wasm + TypeScript.**
    - `allocInput` path (plus a litestl PR if needed), bindings, a copied or upstreamed
      `gen_ts`, node tests.
-8. **More exporters.** Object, transform and hierarchy; materials; armature; MFace
-   conversion (pre-2.63 files); custom-normal decoding; `MDisps`.
-9. **Optional, not requested.**
+8. **Objects and armatures.** Objects (transforms, world matrices, hierarchy, modifiers,
+   constraints, pose), collections, scenes, armatures and bone collections
+   (`docs/plans/m8-objects-armatures.md`).
+9. **Materials.**
+10. **Mesh extras.** MFace conversion (pre-2.63 files), custom-normal decoding, `MDisps`.
+11. **Optional, not requested.**
    - Following linked libraries: a lazy `LibraryResolver` (native, plus a JS callback in
      wasm), `$libraries`, the `lib:` selector. Tested on `Scene1` and `Female1`.
    - Seek-table random access and mmap.
@@ -672,6 +675,15 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
       again after a trap works.
   - **The CLI's stdout is binary on Windows**, so its output ends lines in LF, as the
     API's does.
+- **Milestone 8 (objects and armatures): done, 2026-12-02.** The record is in
+  `docs/plans/m8-objects-armatures.md`; the model in `docs/data-model-scene.md`.
+  - **Renumbering:** the old milestone 8 was split. Materials are milestone 9, mesh extras
+    10, and the old optional milestone 9 is now 11. Earlier entries still say "milestone
+    9" for library following; that is milestone 11 now.
+  - **Oracle:** 91 of 91 corpus files match Blender 5.3 (9 proxy files and 2 that crash
+    Blender are skipped).
+  - **Fixes on the way:** `ListIter` on lists of subclassed items (`docs/debugging.md`).
+  - **litestl PR #26, merged:** stale wasm views while reading the binding info.
 
 ## Decisions (user, 2026-12-02)
 

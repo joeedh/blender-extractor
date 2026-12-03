@@ -130,6 +130,65 @@ void test_file(Endian endian, int ptr, HeaderStyle style)
   check_contains(w3.text(), "{\"$ref\":\"ME:Cube/0x2300\"}");
 }
 
+/* A list whose items start with an embedded struct holding `next`, as `ModifierData`
+ * subclasses do. Iteration used to stop after the first item. */
+void test_embedded_next(Endian endian, int ptr)
+{
+  BlendBuilder b(endian, ptr);
+  b.add_struct("Link", {{"void", "*next"}, {"void", "*prev"}});
+  b.add_struct("ID",
+               {{"void", "*next"},
+                {"void", "*prev"},
+                {"char", "name[66]"},
+                {"short", "flag"},
+                {"int", "pad"}});
+  b.add_struct("ListBase", {{"void", "*first"}, {"void", "*last"}});
+  b.add_struct("ModifierData", {{"void", "*next"}, {"void", "*prev"}, {"int", "type"}});
+  const int s_sub = b.add_struct("SubsurfModifierData",
+                                 {{"ModifierData", "modifier"}, {"int", "levels"}});
+  const int s_ob = b.add_struct("Object", {{"ID", "id"}, {"ListBase", "modifiers"}});
+  const int s_glob = b.add_struct("FileGlobal",
+                                  {{"char", "subvstr[4]"},
+                                   {"short", "subversion"},
+                                   {"short", "minversion"},
+                                   {"short", "minsubversion"},
+                                   {"char", "build_hash[16]"}});
+
+  auto P = [&](BytesOut &o, uint64_t v) -> BytesOut & {
+    return ptr == 4 ? o.put<uint32_t>(uint32_t(v)) : o.put<uint64_t>(v);
+  };
+  BytesOut glob = b.out();
+  glob.fixed_str("   1", 4).put<int16_t>(1).put<int16_t>(280).put<int16_t>(0).fixed_str(
+      "abc", 16);
+  b.block("GLOB", s_glob, 1, 0, glob);
+  BytesOut ob = b.out();
+  ob.zeros(size_t(2 * ptr)).fixed_str("OBCube", 66).put<int16_t>(0).put<int32_t>(0);
+  P(P(ob, 0x2000), 0x2200);
+  b.block("OB\0\0", s_ob, 1, 0x1000, ob);
+  const uint64_t addr[3] = {0x2000, 0x2100, 0x2200};
+  for (int i = 0; i < 3; i++) {
+    BytesOut md = b.out();
+    P(P(md, i < 2 ? addr[i + 1] : 0), i > 0 ? addr[i - 1] : 0).put<int32_t>(1);
+    md.put<int32_t>(10 + i);
+    b.block("DATA", s_sub, 1, addr[i], md);
+  }
+  BlendBytes bytes;
+  bytes.bytes = b.build();
+  Result<BlendFile> opened = BlendFile::from_bytes(std::move(bytes));
+  test_assert(opened.is_ok());
+  if (!opened.is_ok()) {
+    fprintf(stderr, "  %s\n", opened.status().message().c_str());
+    return;
+  }
+  const BlendFile &f = opened.value();
+  ListIter it(f, id_view(f, f.id_blocks()[0]).field("modifiers")->as_struct());
+  for (int i = 0; i < 3; i++) {
+    const StructView item = it.next();
+    test_assert(item.valid() && item.field("levels")->as_int() == 10 + i);
+  }
+  test_assert(!it.next().valid());
+}
+
 } // namespace
 
 int main()
@@ -139,6 +198,9 @@ int main()
   test_file(Endian::Big, 8, HeaderStyle::Legacy);
   test_file(Endian::Big, 4, HeaderStyle::Legacy);
   test_file(Endian::Little, 8, HeaderStyle::New17);
+
+  test_embedded_next(Endian::Little, 8);
+  test_embedded_next(Endian::Big, 4);
 
   /* Aliases. */
   test_assert(current_struct_name("Lamp") == "Light");

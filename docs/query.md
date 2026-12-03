@@ -150,6 +150,7 @@ stream.
 | `raw` | for each value: `{offset, size, block, hex}`, the bytes as stored (hex elided past 4 × `--max-items` bytes) |
 | `as(Struct)` | for each value: the same bytes read as `Struct`. A raw pointer target becomes an array of them |
 | `export(mesh)` | for each mesh ID: the mesh in the normalized model of `data-model.md` (`object[type == 1].data \| export(mesh)`) |
+| `export(object)`, `export(armature)` | for each object or armature ID: the model of `data-model-scene.md` (`object[type == 25] \| export(object)`) |
 
 - **`count` vs `len`:** `mesh["Body"].mvert | count` is 1, because the stream holds one
   array. `mesh["Body"].mvert | len` is the vertex count, and so is

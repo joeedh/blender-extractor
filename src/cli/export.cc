@@ -1,10 +1,10 @@
-/* `blendex export mesh FILE [NAME...]`: meshes in the normalized model
- * (docs/data-model.md). With `--buffer PATH`, bulk arrays go to PATH as binary and the
- * JSON refers to them by offset (docs/output-format.md, "Buffer mode"). */
+/* `blendex export KIND FILE [NAME...]`: meshes, objects or armatures in the normalized
+ * model (docs/data-model.md). With `--buffer PATH`, a mesh export's bulk arrays go to
+ * PATH as binary and the JSON refers to them by offset (docs/output-format.md). */
 
 #include "blend/blend_file.h"
 #include "cli/commands.h"
-#include "export/mesh/document.h"
+#include "export/kinds.h"
 #include "fileio/file_bytes.h"
 
 #include <cstdio>
@@ -49,10 +49,15 @@ Status run_export(int argc, char **argv)
   if (Status st = parse_common(argc, argv, args, opts); !st.is_ok()) {
     return st;
   }
-  if (args.size() < 2 || strcmp(args[0], "mesh") != 0) {
+  exporter::Kind kind;
+  if (args.size() < 2 || !exporter::parse_kind(args[0], kind)) {
     return Status::error(ErrorCode::Usage,
-                         "usage: blendex export mesh FILE [NAME...] [--max-items N] "
-                         "[--compact] [--buffer PATH]");
+                         "usage: blendex export KIND FILE [NAME...] [--max-items N] "
+                         "[--compact] [--buffer PATH], where KIND is %s",
+                         exporter::kind_list());
+  }
+  if (opts.buffer_path && kind != exporter::Kind::Mesh) {
+    return Status::error(ErrorCode::Usage, "--buffer applies to mesh exports only");
   }
   Result<BlendFile> opened = BlendFile::open(args[1]);
   if (!opened.is_ok()) {
@@ -77,8 +82,8 @@ Status run_export(int argc, char **argv)
   jopts.buffer = buffer_file ? &binary : nullptr;
 
   JsonWriter w(stdout, opts.pretty);
-  Status st = mesh::write_export(
-      w, *opened, args[1], {names.data(), size_t(names.size())}, jopts);
+  Status st = exporter::write_document(
+      w, *opened, kind, args[1], {names.data(), size_t(names.size())}, jopts);
   if (st.is_ok()) {
     w.finish();
   }
