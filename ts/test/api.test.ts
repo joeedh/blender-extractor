@@ -325,6 +325,46 @@ describe('with the corpus: the same output as blendex.exe', () => {
   })
 })
 
+describe('with the corpus: libraries', () => {
+  /* The library statuses' messages say why a file is missing, which differs between the
+   * CLI (the disk) and the API (the loader). */
+  const withoutMessages = (text: string | Buffer) => {
+    const doc = JSON.parse(text.toString())
+    for (const l of doc.libraries ?? []) {
+      delete l.message
+    }
+    return doc
+  }
+  const scene = findCorpus('Scene1.blend')
+  test('loadLibraries follows libraries of libraries, as the CLI does', {skip: !scene || !EXE ? 'corpus or CLI not available' : false}, async () => {
+    using f = bx.open(readFileSync(scene!), scene!)
+    const asked: string[] = []
+    await f.loadLibraries((p) => {
+      asked.push(p)
+      return existsSync(p) ? readFileSync(p) : null
+    })
+    assert.deepEqual(f.libraryRequests(), [])
+    assert.ok(asked.some((p) => /ToonShadingTests\.blend$/.test(p)), 'a library of a library is asked for')
+    same(f.query('$libraries[*].status', {pretty: false}), cli(['query', scene!, '$libraries[*].status', '--compact']), '$libraries')
+    same(f.query('$linked[*].name', {pretty: false, full: true}), cli(['query', scene!, '$linked[*].name', '--compact', '--full']), '$linked')
+    for (const kind of ['mesh', 'object', 'material'] as const) {
+      assert.deepEqual(
+        withoutMessages(f.exportText([], {kind, pretty: false, linked: true})),
+        withoutMessages(cli(['export', kind, scene!, '--compact', '--linked'])),
+        `export ${kind} --linked`
+      )
+    }
+  })
+
+  test('a library that is not provided is missing', {skip: !scene ? 'corpus not available' : false}, () => {
+    using f = bx.open(readFileSync(scene!), scene!)
+    const statuses: string[] = JSON.parse(f.query('$libraries[*].status', {pretty: false}))
+    assert.ok(statuses.length > 0 && statuses.every((s) => s === 'missing'))
+    const doc = f.exportObjects([], {linked: true})
+    assert.ok(!doc.objects.some((o) => o.library), 'nothing is exported from a missing library')
+  })
+})
+
 describe('a large file', () => {
   const path = findCorpus(LARGE)
   test(LARGE, {skip: !path || !EXE ? 'corpus or CLI not available' : false}, () => {

@@ -1,5 +1,6 @@
 #include "value/materialize.h"
 
+#include "blend/libraries.h"
 #include "format/cd_types.h"
 
 #include <cmath>
@@ -163,9 +164,10 @@ void Materializer::write_ref(const Target &t)
   w_.begin_object();
   w_.field("$ref",
            std::string_view(buf, size_t(n < int(sizeof(buf)) ? n : sizeof(buf) - 1)));
-  const BlockInfo &b = file_.blocks()[t.block];
-  if (b.library >= 0) {
-    w_.field("library", file_.library_path(file_.blocks()[b.library]));
+  const int32_t owner = file_.owner_of(t.block);
+  const std::string_view lib = owner >= 0 ? id_library(file_, owner) : std::string_view();
+  if (!lib.empty()) {
+    w_.field("library", lib);
   }
   w_.end_object();
 }
@@ -504,8 +506,16 @@ void Materializer::write_struct(const StructView &s, int depth)
       char buf[600];
       const int n = ref_text(file_, s.owner(), buf, int(sizeof(buf)));
       w_.field("$id", std::string_view(buf, size_t(n < int(sizeof(buf)) ? n : 0)));
-      if (ob.library >= 0) {
-        w_.field("$library", file_.library_path(file_.blocks()[ob.library]));
+      const std::string_view lib = id_library(file_, s.owner());
+      if (!lib.empty()) {
+        w_.field("$library", lib);
+      }
+      Libraries *libs = file_.libraries();
+      if (ob.library >= 0 && libs && libs->following()) {
+        const Followed fw = libs->follow(file_, s.owner());
+        if (fw.result != Followed::Result::Found) {
+          w_.field("$unresolved", followed_reason(fw.result));
+        }
       }
     }
   }

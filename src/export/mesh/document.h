@@ -19,12 +19,14 @@ namespace bx::mesh {
  * exportable mesh when `names` is empty. `file_label` is the path or name to report.
  *
  * A name that is not a local mesh, or that is a library override, is an error. Names are
- * checked before anything is written, so on error `w` is untouched.
+ * checked before anything is written, so on error `w` is untouched. With `linked`, the
+ * meshes Blender would load from the file's libraries follow, each with `library`.
  */
 Status write_export(JsonWriter &w,
                     const BlendFile &f,
                     std::string_view file_label,
                     std::span<const std::string_view> names,
+                    bool linked,
                     const JsonOptions &opts);
 
 } // namespace bx::mesh

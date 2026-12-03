@@ -8,7 +8,7 @@ a MixRGB node as a Mix node, and a Musgrave texture as a Noise texture.
 ## `blendex export material`
 
 ```
-blendex export material FILE [NAME...] [--compact]
+blendex export material FILE [NAME...] [--compact] [--linked] [--no-libraries]
 ```
 
 - **Which materials:** as for meshes. Without names, every material stored in FILE;
@@ -19,6 +19,9 @@ blendex export material FILE [NAME...] [--compact]
   `material["Skin"] | export(material)`. Node groups are not included.
 - **In TypeScript:** `exportMaterials(names)`, or `exportText(names, {kind: 'material'})`.
 - **No buffer mode:** these documents hold no bulk arrays.
+- **`--linked`:** also exports the materials and shader node groups Blender would load
+  from the file's libraries, each with `"library"`, and adds a `libraries` list
+  ([libraries.md](libraries.md)).
 
 ```json
 {

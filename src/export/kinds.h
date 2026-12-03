@@ -38,13 +38,15 @@ void write_one(JsonWriter &w,
 /**
  * Writes the export document of `kind` for the IDs named in `names`, or for all of them.
  * `mesh_opts` applies to meshes only (buffer mode, elision). Names are checked before
- * anything is written.
+ * anything is written. With `linked`, the IDs Blender would load from the file's
+ * libraries follow the local ones, and a `libraries` list is added.
  */
 Status write_document(JsonWriter &w,
                       const BlendFile &f,
                       Kind kind,
                       std::string_view file_label,
                       std::span<const std::string_view> names,
+                      bool linked,
                       const mesh::JsonOptions &mesh_opts);
 
 } // namespace bx::exporter

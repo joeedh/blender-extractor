@@ -1,5 +1,7 @@
 #include "query/eval.h"
 
+#include "blend/libraries.h"
+#include "blend/links.h"
 #include "format/aliases.h"
 
 #include <cstdarg>
@@ -199,6 +201,8 @@ const char *kind_desc(const Item &it)
     return "the file summary";
   case Item::Kind::Export:
     return "an exported ID";
+  case Item::Kind::Library:
+    return "a library";
   }
   return "a value";
 }
@@ -220,15 +224,51 @@ bool Evaluator::is_id_root(const StructView &s) const
   if (!s.valid() || s.owner() < 0) {
     return false;
   }
-  const BlockInfo &b = file_.blocks()[s.owner()];
+  const BlendFile &f = s.file();
+  const BlockInfo &b = f.blocks()[s.owner()];
   return b.code.is_id() && size_t(b.offset) == s.offset() &&
-         file_.is_id_struct(s.struct_index());
+         f.is_id_struct(s.struct_index());
 }
 
-std::string_view Evaluator::id_display_name(int32_t block) const
+std::string_view Evaluator::id_display_name(const BlendFile &f, int32_t block) const
 {
-  const std::string_view name = file_.id_name(file_.blocks()[block]);
+  const std::string_view name = f.id_name(f.blocks()[block]);
   return name.size() >= 2 ? name.substr(2) : name;
+}
+
+const BlendFile &Evaluator::file_of(const Item &it) const
+{
+  switch (it.kind) {
+  case Item::Kind::Struct:
+  case Item::Kind::List:
+  case Item::Kind::Keys:
+    return it.s.valid() ? it.s.file() : file_;
+  case Item::Kind::Field:
+    return it.f.file();
+  case Item::Kind::Target:
+    return it.t.file ? *it.t.file : file_;
+  default:
+    return it.file ? *it.file : file_;
+  }
+}
+
+Item Evaluator::follow(Item it) const
+{
+  if (!is_placeholder(it)) {
+    return it;
+  }
+  Libraries *libs = it.s.file().libraries();
+  if (!libs || !libs->following()) {
+    return it;
+  }
+  const Followed fw = libs->follow(it.s.file(), it.s.owner());
+  if (fw.result == Followed::Result::Found) {
+    const StructView v = id_view(*fw.file, fw.block);
+    if (v.valid()) {
+      it.s = v;
+    }
+  }
+  return it;
 }
 
 Item Evaluator::normalize(Item it) const
@@ -247,8 +287,8 @@ Item Evaluator::normalize(Item it) const
     if (f.kind() == MemberKind::Struct) {
       Item s;
       s.s = f.as_struct();
-      s.kind = is_listbase(file_, f.member().struct_index) ? Item::Kind::List
-                                                           : Item::Kind::Struct;
+      s.kind = is_listbase(f.file(), f.member().struct_index) ? Item::Kind::List
+                                                              : Item::Kind::Struct;
       return s;
     }
     return it;
@@ -263,11 +303,11 @@ Item Evaluator::normalize(Item it) const
     if (t.shape == Target::Shape::Structs && t.count == 1) {
       Item s;
       s.kind = Item::Kind::Struct;
-      s.s = target_struct(file_, t, 0);
-      return s;
+      s.s = target_struct(*t.file, t, 0);
+      return follow(s);
     }
     if (t.shape == Target::Shape::Prims && t.prim == Prim::Char && t.components == 1) {
-      std::span<const uint8_t> raw = file_.reader().slice(t.offset, size_t(t.count));
+      std::span<const uint8_t> raw = t.file->reader().slice(t.offset, size_t(t.count));
       size_t n = 0;
       while (n < raw.size() && raw[n] != 0) {
         n++;
@@ -302,7 +342,7 @@ int64_t Evaluator::element_count(const Item &it) const
     return it.t.count;
   case Item::Kind::List: {
     int64_t n = 0;
-    ListIter li(file_, it.s);
+    ListIter li(it.s.file(), it.s);
     while (li.next().valid()) {
       n++;
     }
@@ -326,21 +366,23 @@ Item Evaluator::element_at(const Item &it, int64_t i) const
     switch (t.shape) {
     case Target::Shape::Structs:
       e.kind = Item::Kind::Struct;
-      e.s = target_struct(file_, t, i);
-      return e;
+      e.s = target_struct(*t.file, t, i);
+      return follow(e);
     case Target::Shape::Prims: {
       static const int sizes[] = {0, 1, 1, 1, 2, 2, 4, 4, 8, 8, 4, 8, 1, 0};
       e.kind = Item::Kind::PrimElem;
+      e.file = t.file;
       e.prim = t.prim;
       e.comps = t.components;
       e.offset = t.offset + size_t(i * sizes[int(t.prim)] * t.components);
       return e;
     }
     case Target::Shape::Pointers: {
-      const int psize = file_.header().pointer_size;
-      const uint64_t old = file_.reader().pointer(t.offset + size_t(i * psize), psize);
+      const BlendFile &tf = *t.file;
+      const int psize = tf.header().pointer_size;
+      const uint64_t old = tf.reader().pointer(t.offset + size_t(i * psize), psize);
       e.kind = Item::Kind::Target;
-      e.t = resolve_target(file_, old, t.owner, t.element_struct, Prim::None, 1, 1);
+      e.t = resolve_target(tf, old, t.owner, t.element_struct, Prim::None, 1, 1);
       return normalize(e);
     }
     default:
@@ -348,7 +390,7 @@ Item Evaluator::element_at(const Item &it, int64_t i) const
     }
   }
   if (it.kind == Item::Kind::List) {
-    ListIter li(file_, it.s);
+    ListIter li(it.s.file(), it.s);
     StructView v = li.next();
     for (int64_t k = 0; k < i && v.valid(); k++) {
       v = li.next();
@@ -364,7 +406,7 @@ Item Evaluator::element_at(const Item &it, int64_t i) const
 void Evaluator::elements(const Item &it, ItemList &out) const
 {
   if (it.kind == Item::Kind::List) {
-    ListIter li(file_, it.s);
+    ListIter li(it.s.file(), it.s);
     for (StructView v = li.next(); v.valid(); v = li.next()) {
       Item e;
       e.kind = Item::Kind::Struct;
@@ -383,7 +425,7 @@ bool Evaluator::element_name(const Item &it, std::string_view &out) const
 {
   if (it.kind == Item::Kind::Struct) {
     if (is_id_root(it.s)) {
-      out = id_display_name(it.s.owner());
+      out = id_display_name(it.s.file(), it.s.owner());
       return true;
     }
     if (std::optional<FieldView> f = find_field(it.s, "name")) {
@@ -422,8 +464,34 @@ Status Evaluator::source(Stream &out)
     return Status::ok();
   }
   case Source::Kind::Libraries:
-    return error(src.col,
-                 "$libraries is not implemented yet (milestone 9); use 'library'");
+  case Source::Kind::Linked: {
+    Libraries *libs = file_.libraries();
+    if (!libs) {
+      return error(src.col, "this file was opened without its libraries");
+    }
+    if (src.kind == Source::Kind::Linked) {
+      LinkClosure closure;
+      collect_linked(*libs, closure);
+      for (const LinkedId &id : closure.ids) {
+        Item it;
+        it.kind = Item::Kind::Struct;
+        it.s = id_view(*libs->entry(id.entry).file, id.block);
+        if (it.s.valid()) {
+          all.append(it);
+        }
+      }
+      break;
+    }
+    util::Vector<int, 8> entries;
+    reported_libraries(*libs, entries);
+    for (int e : entries) {
+      Item it;
+      it.kind = Item::Kind::Library;
+      it.index = e;
+      all.append(it);
+    }
+    break;
+  }
   case Source::Kind::Dna: {
     if (src.has_dna_struct) {
       const int s = find_struct_any(file_.sdna(), q_.str(src.dna_struct));
@@ -472,6 +540,9 @@ Status Evaluator::source(Stream &out)
 
   if (!src.has_sel) {
     out.items = std::move(all);
+    for (Item &it : out.items) {
+      it = follow(it);
+    }
     out.plural = true;
     return Status::ok();
   }
@@ -480,6 +551,9 @@ Status Evaluator::source(Stream &out)
                  k == Selector::Kind::Lib);
   if (Status st = select_from(all, src.sel, true, out.items); !st.is_ok()) {
     return st;
+  }
+  for (Item &it : out.items) {
+    it = follow(it); /* after selecting, so names and `lib:` see the placeholders */
   }
   if (out.items.size() == 0 && (k == Selector::Kind::Name || k == Selector::Kind::Lib)) {
     return source_miss(all);
@@ -499,9 +573,10 @@ Status Evaluator::source_miss(const ItemList &all) const
   /* A bare name only matches local IDs; say so when a linked one exists. */
   for (const Item &it : all) {
     if (by_name && it.kind == Item::Kind::Struct) {
-      const BlockInfo &b = file_.blocks()[it.s.owner()];
-      if (b.library >= 0 && id_display_name(it.s.owner()) == want) {
-        const std::string_view lib = file_.library_path(file_.blocks()[b.library]);
+      const BlendFile &f = it.s.file();
+      const BlockInfo &b = f.blocks()[it.s.owner()];
+      if (b.library >= 0 && id_display_name(f, it.s.owner()) == want) {
+        const std::string_view lib = f.library_path(f.blocks()[b.library]);
         return error(
             sel.col,
             "no local %.*s named '%.*s', but a linked one exists; select it with "
@@ -525,7 +600,7 @@ Status Evaluator::source_miss(const ItemList &all) const
   for (const Item &it : all) {
     std::string_view n;
     const bool local =
-        it.kind != Item::Kind::Struct || file_.blocks()[it.s.owner()].library < 0;
+        it.kind != Item::Kind::Struct || it.s.file().blocks()[it.s.owner()].library < 0;
     if (listed >= 20 || !element_name(it, n) || local != by_name) {
       continue;
     }
@@ -565,7 +640,7 @@ std::optional<FieldView> Evaluator::find_field(const StructView &s,
     }
     std::span<const Member> ms = cur.members();
     if (ms.empty() || ms[0].kind != MemberKind::Struct || ms[0].decl.ndims != 0 ||
-        is_listbase(file_, ms[0].struct_index))
+        is_listbase(cur.file(), ms[0].struct_index))
     {
       break;
     }
@@ -591,12 +666,12 @@ Status Evaluator::member(const Item &it,
   switch (it.kind) {
   case Item::Kind::Struct: {
     if (name == "name" && is_id_root(it.s)) {
-      return hit(make_string(id_display_name(it.s.owner())));
+      return hit(make_string(id_display_name(it.s.file(), it.s.owner())));
     }
     if (name == "data" && it.s.type_name() == "CustomDataLayer") {
       Item t;
       t.kind = Item::Kind::Target;
-      t.t = cd_layer_data(file_, it.s);
+      t.t = cd_layer_data(it.s.file(), it.s);
       return hit(normalize(t));
     }
     if (std::optional<FieldView> f = find_field(it.s, name)) {
@@ -635,6 +710,13 @@ Status Evaluator::member(const Item &it,
   }
   case Item::Kind::Null:
     return hit(it);
+  case Item::Kind::Library: {
+    Item v;
+    if (Status st = library_member(it, name, col, v); !st.is_ok()) {
+      return found ? Status::ok() : st;
+    }
+    return hit(v);
+  }
   case Item::Kind::Block: {
     const BlockInfo &b = file_.blocks()[it.index];
     if (name == "index") {
@@ -806,7 +888,7 @@ Status Evaluator::select_from(const ItemList &elems,
     const std::string_view want = q_.str(sel.s1);
     for (const Item &e : elems) {
       if (source && e.kind == Item::Kind::Struct &&
-          file_.blocks()[e.s.owner()].library >= 0)
+          e.s.file().blocks()[e.s.owner()].library >= 0)
       {
         continue; /* a bare name means a local ID */
       }
@@ -828,7 +910,7 @@ Status Evaluator::select_from(const ItemList &elems,
     const std::string_view want = q_.str(sel.s2);
     for (const Item &e : elems) {
       const BlockInfo &b = file_.blocks()[e.s.owner()];
-      if (b.library < 0 || id_display_name(e.s.owner()) != want) {
+      if (b.library < 0 || id_display_name(file_, e.s.owner()) != want) {
         continue;
       }
       /* The path as stored, or its file name. */
@@ -987,7 +1069,7 @@ Status Evaluator::test_strict(int pred, const Item &elem)
 
 double Evaluator::read_prim_double(const Item &it) const
 {
-  const EndianReader &r = file_.reader();
+  const EndianReader &r = file_of(it).reader();
   switch (it.prim) {
   case Prim::Char:
   case Prim::I8:
@@ -1019,7 +1101,30 @@ double Evaluator::read_prim_double(const Item &it) const
 bool Evaluator::is_placeholder(const Item &it) const
 {
   return it.kind == Item::Kind::Struct && is_id_root(it.s) &&
-         file_.blocks()[it.s.owner()].library >= 0 && it.s.type_name() == "ID";
+         it.s.file().blocks()[it.s.owner()].library >= 0 && it.s.type_name() == "ID";
+}
+
+Status
+Evaluator::library_member(const Item &it, std::string_view name, int col, Item &out) const
+{
+  const Libraries &libs = *file_.libraries();
+  const LibraryEntry &e = libs.entry(it.index);
+  if (name == "path") {
+    out = make_string(libs.label(it.index));
+  } else if (name == "resolved") {
+    out = make_string(std::string_view(e.key.c_str(), e.key.size()));
+  } else if (name == "status") {
+    out = make_string(library_state_name(e.state));
+  } else if (name == "message") {
+    out = make_string(std::string_view(e.message.c_str(), e.message.size()));
+  } else {
+    return error(col,
+                 "a library has no field '%.*s'; its fields are: path, resolved, status, "
+                 "message",
+                 int(name.size()),
+                 name.data());
+  }
+  return Status::ok();
 }
 
 Status Evaluator::step(const Step &st, Stream &io)

@@ -44,19 +44,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - The implementation plan is `docs/plans/implementation-plan.md`. It records verified facts
   about the `.blend` format, litestl's limits and the corpus, and it lists the milestones.
   Read it before writing code.
-- Milestones 1 to 10 are done: scaffold, container layer, views and output, query, mesh
+- Milestones 1 to 11 are done: scaffold, container layer, views and output, query, mesh
   export (the MVP), coverage (shape key settings, face maps), the wasm/TypeScript API,
-  object and armature export, material export, and mesh extras (MFace meshes, corner
-  normals, multires grids).
+  object and armature export, material export, mesh extras (MFace meshes, corner
+  normals, multires grids), and following linked libraries.
   - `blendex info`, `dna`, `query` and `export mesh|object|armature|material` work. The
     query language is described in `docs/query.md`; the export model in
     `docs/data-model.md` (meshes), `docs/data-model-scene.md` (objects, collections,
     scenes, armatures) and `docs/data-model-material.md` (materials, shader node
-    groups); the TypeScript API in `docs/typescript.md`. Design records are in
+    groups); linked libraries in `docs/libraries.md`; the TypeScript API in
+    `docs/typescript.md`. Design records are in
     `docs/plans/m4-query.md`, `docs/plans/m5-mesh-export.md`, `docs/plans/m6-coverage.md`,
     `docs/plans/m7-wasm.md`, `docs/plans/m8-objects-armatures.md`,
-    `docs/plans/m9-materials.md` and `docs/plans/m10-mesh-extras.md`.
-  - Next: milestone 11 (optional: following linked libraries).
+    `docs/plans/m9-materials.md`, `docs/plans/m10-mesh-extras.md` and
+    `docs/plans/m11-libraries.md`.
+  - Nothing further is planned. Milestone 12 (seek tables, mmap) is optional and was
+    not requested.
   - **Mesh oracle:** `python tests/oracle/run.py` checks `export mesh` against Blender 5.3
     (installed at `C:/Program Files/Blender Foundation/Blender 5.3`). It runs the 10 MVP
     files by default; pass file names or `--list FILE` for others. Not part of ctest.
@@ -73,6 +76,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     `export object` and `export armature` against Blender 5.3.
   - **Material oracle:** `python tests/oracle/material/run.py [--all|FILE...]` checks
     `export material` against Blender 5.3 (`--verbose` prints every problem).
+  - **Library oracle:** `python tests/oracle/libraries/run.py [FILE...] [--verbose]` checks
+    `export KIND --linked` on the 16 corpus files that link libraries: the same linked
+    IDs as Blender 5.3 loads, each equal to its library's direct export.
 
 ## Build and test
 
@@ -130,7 +136,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/blend/blend_file.*`: an opened file, with ID names, library paths,
     `FileGlobal` versions and pointer resolution (`resolve`, scoped per owning ID).
   - `src/blend/view.*`: zero-copy `StructView`/`FieldView`, pointer `Target`s and
-    `ListIter`. Views borrow the `BlendFile`; moving it invalidates them.
+    `ListIter`. Views borrow the `BlendFile`; moving it invalidates them. A `Target` and
+    a `FieldView` know their file, which may be a library file.
+  - `src/blend/lib_path.*`: library path rules (`//`, `\`, `..`, case on Windows) and
+    display labels.
+  - `src/blend/libraries.*`: `Libraries`, the set of a main file and the library files
+    it opens lazily through a `LibraryLoader` (`DiskLoader`, or `ProvidedLoader` for JS
+    and tests). `follow` turns a placeholder into the ID in its library. Each opened
+    file holds a back-pointer to the set, so `id_library` can label any block.
+  - `src/blend/links.*`: `collect_linked`, the IDs Blender would load from the libraries
+    (pointer walk with Blender's skips), behind `$linked`, `$libraries` and `--linked`.
   - `src/value/json_writer.*`: the single JSON output path.
   - `src/value/materialize.*`: views to JSON, following `docs/output-format.md`.
   - `src/query/`: the query language: `lexer`, `parser` (AST in `ast.h`), `eval` (the

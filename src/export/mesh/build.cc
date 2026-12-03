@@ -1,5 +1,7 @@
 #include "export/mesh/build.h"
 
+#include "blend/libraries.h"
+
 #include "export/document.h"
 #include "export/mesh/adapt.h"
 #include "export/mesh/normals.h"
@@ -70,9 +72,7 @@ Mesh export_mesh(const BlendFile &f, int32_t block, bool all_normals)
   const BlockInfo &info = f.blocks()[block];
   std::string_view full = f.id_name(info);
   m.name = make_string(full.size() >= 2 ? full.substr(2) : full);
-  if (info.library >= 0) {
-    m.library = make_string(f.library_path(f.blocks()[info.library]));
-  }
+  m.library = make_string(id_library(f, block));
   Ctx c(f, id_view(f, block), m);
   m.points = get_int(c.me, "totvert", 0);
   m.edges = get_int(c.me, "totedge", 0);

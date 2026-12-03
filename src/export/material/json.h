@@ -20,7 +20,8 @@ void write_node_group_json(JsonWriter &w, const BlendFile &f, const NodeGroup &g
 Status write_material_document(JsonWriter &w,
                                const BlendFile &f,
                                std::string_view file_label,
-                               std::span<const std::string_view> names);
+                               std::span<const std::string_view> names,
+                               bool linked);
 
 /** One material, as a query's `export(material)` writes it. */
 void write_one_material(JsonWriter &w, const BlendFile &f, int32_t block);

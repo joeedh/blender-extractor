@@ -11,6 +11,7 @@
 
 #include "base/byte_buffer.h"
 #include "blend/blend_file.h"
+#include "blend/libraries.h"
 
 #include "litestl/binding/binding.h"
 #include "litestl/binding/manager.h"
@@ -80,6 +81,7 @@ public:
    * meshes, `maxItems` < 0 writes every value, and with `buffers` bulk arrays go to
    * `Output.binary` and the JSON refers to them by offset. `allNormals` writes
    * `corner_normals` for every mesh with faces, not only those with custom normals.
+   * `linked` adds the IDs Blender would load from the provided libraries.
    */
   bool exportData(uint32_t out,
                   const util::string &kind,
@@ -87,13 +89,29 @@ public:
                   int32_t maxItems,
                   bool pretty,
                   bool buffers,
-                  bool allNormals);
+                  bool allNormals,
+                  bool linked);
+
+  /**
+   * The library files the file needs that have been neither provided nor refused, as a
+   * JSON array of resolved paths (`//` resolved against the name given to `open`).
+   * Providing a library can make it need further ones, so ask again after providing.
+   */
+  util::string libraryRequests();
+  /** Takes the bytes in `input` (raw, gzip or zstd) as the library at `path`. */
+  void provideLibrary(const util::string &path, InputBuffer &input);
+  /** Marks the library at `path` as missing: it is not requested again. */
+  void refuseLibrary(const util::string &path);
 
   static const types::Struct<Blend> *defineBindings();
 
 private:
   bx::BlendFile file_;
   util::string name_;
+  bx::ProvidedLoader loader_;
+  /* Declared last: it borrows file_ and loader_, and detaches from file_ when destroyed.
+   */
+  bx::Libraries libs_;
 };
 
 /** Opens the bytes in `input` (raw, gzip or zstd), taking them. Null on failure, with

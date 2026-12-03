@@ -1,5 +1,7 @@
 #include "export/document.h"
 
+#include "blend/libraries.h"
+#include "blend/links.h"
 #include "blend/view.h"
 #include "export/fields.h"
 
@@ -17,9 +19,9 @@ bool is_local(const BlendFile &f, int32_t b, const IdKind &kind)
 
 void write_library(JsonWriter &w, const BlendFile &f, int32_t b)
 {
-  const BlockInfo &info = f.blocks()[b];
-  if (info.library >= 0) {
-    w.field("library", f.library_path(f.blocks()[info.library]));
+  const std::string_view lib = id_library(f, b);
+  if (!lib.empty()) {
+    w.field("library", lib);
   }
 }
 
@@ -46,7 +48,7 @@ Status find(const BlendFile &f, const IdKind &kind, std::string_view want, int32
   if (ref >= 0) {
     const BlockInfo &ri = f.blocks()[ref];
     const std::string_view lib =
-        ri.library >= 0 ? f.library_path(f.blocks()[ri.library]) : std::string_view();
+        ri.library >= 0 ? library_label(f, ri.library) : std::string_view();
     return Status::error(ErrorCode::Query,
                          "%s '%.*s' is a library override of '%.*s' in %.*s; Blender "
                          "rebuilds its data from there, so export it from that file",
@@ -161,8 +163,7 @@ void write_linked(JsonWriter &w, const BlendFile &f, const IdKind &kind, bool al
 
 void write_id_ref(JsonWriter &w, const BlendFile &f, int32_t block)
 {
-  const BlockInfo &info = f.blocks()[block];
-  if (info.library < 0) {
+  if (id_library(f, block).empty()) {
     w.value(id_name(f, block));
     return;
   }
@@ -170,6 +171,54 @@ void write_id_ref(JsonWriter &w, const BlendFile &f, int32_t block)
   w.field("name", id_name(f, block));
   write_library(w, f, block);
   w.end_object();
+}
+
+void linked_entries(const BlendFile &f,
+                    const IdKind &kind,
+                    util::Vector<LinkedEntry, 16> &out)
+{
+  Libraries *libs = f.libraries();
+  if (!libs || f.library_entry() != 0) {
+    return;
+  }
+  LinkClosure closure;
+  collect_linked(*libs, closure);
+  for (const LinkedId &id : closure.ids) {
+    const BlendFile &lf = *libs->entry(id.entry).file;
+    if (is_exportable(lf, id.block, kind)) {
+      out.append({&lf, id.block});
+    }
+  }
+}
+
+void write_entry_library(JsonWriter &w, const BlendFile &f)
+{
+  const std::string_view lib = file_label(f);
+  if (!lib.empty()) {
+    w.field("library", lib);
+  }
+}
+
+void write_libraries(JsonWriter &w, const BlendFile &f)
+{
+  w.key("libraries");
+  w.begin_array();
+  Libraries *libs = f.libraries();
+  if (libs) {
+    util::Vector<int, 8> entries;
+    reported_libraries(*libs, entries);
+    for (int e : entries) {
+      const LibraryEntry &le = libs->entry(e);
+      w.begin_object();
+      w.field("path", libs->label(e));
+      w.field("status", library_state_name(le.state));
+      if (le.message.size() > 0) {
+        w.field("message", std::string_view(le.message.c_str(), le.message.size()));
+      }
+      w.end_object();
+    }
+  }
+  w.end_array();
 }
 
 } // namespace bx::exporter

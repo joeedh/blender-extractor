@@ -34,6 +34,10 @@ Status parse_common(int argc,
       opts.depth = int(v);
     } else if (!strcmp(a, "--normals")) {
       opts.all_normals = true;
+    } else if (!strcmp(a, "--no-libraries")) {
+      opts.no_libraries = true;
+    } else if (!strcmp(a, "--linked")) {
+      opts.linked = true;
     } else if (!strcmp(a, "--full")) {
       opts.full = true;
     } else if (!strcmp(a, "--query-file")) {
@@ -54,6 +58,23 @@ Status parse_common(int argc,
     }
   }
   return Status::ok();
+}
+
+util::string absolute_path(const char *path)
+{
+#ifdef _WIN32
+  char buf[4096];
+  if (_fullpath(buf, path, sizeof(buf))) {
+    return util::string(buf);
+  }
+#else
+  if (char *full = realpath(path, nullptr)) {
+    util::string out(full);
+    free(full);
+    return out;
+  }
+#endif
+  return util::string(path);
 }
 
 } // namespace bx::cli

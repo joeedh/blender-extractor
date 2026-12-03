@@ -211,3 +211,41 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
 - **How to spot it next time:** a rule that copies CustomData active indices is only
   right if it runs, in Blender, before `mesh_convert_customdata_to_storage`. Check where
   the versioning code sits (`do_versions` or after linking).
+
+### A library path points at a folder that does not exist
+
+- **Symptom:** library files resolve to a folder that does not exist, though they sit
+  next to the linking file. (Found by the m11 pressure test, before any code read it.)
+- **Cause:** `Library.filepath` (and `filepath_abs` in newer files) is the absolute path
+  as it was when the file was saved, possibly on another machine or before a move. Blender resolves the
+  library from `Library.name`, the path relative to the file that stores it.
+- **Fix:** `BlendFile::library_path` reads `name`; `lib_path::resolve` applies `//`
+  against the storing file, which for a library of a library is that library.
+- **How to spot it next time:** `$libraries[*].resolved` names a folder from someone
+  else's machine.
+
+### The linked closure holds far more IDs than Blender loads
+
+- **Symptom:** a walk of the linked IDs listed nearly every ID of a library file, while
+  Blender loaded only the ones the main file uses. (Found by the m11 pressure test's
+  prototype walk.)
+- **Cause:** the walk followed `ID.next` and `ID.prev`. They are `void *` in DNA, so they
+  look like any other pointer, but they chain every ID of the type in file order.
+- **Fix:** `links.cc` skips the ID header's `next`, `prev`, `newid`, `lib`, `orig_id` and
+  `py_instance`, every `owner_id`, and the loopback and weak members Blender's expand
+  code leaves alone (`Key.from`, `Base.object`, ...).
+- **How to spot it next time:** compare `$linked` with `bpy.data` after Blender opens the
+  file (`tests/oracle/libraries/dump.py`). A run of IDs in file order, with no pointer
+  from a used ID to each one, means a list link was followed.
+
+### Blender crashes iterating bpy.data after open_mainfile
+
+- **Symptom:** an oracle script crashed Blender (`EXCEPTION_ACCESS_VIOLATION` in
+  `rna_ID_refine`, from `BlendData_meshes_begin`) on every file it opened.
+- **Cause:** the script stored `bpy.data.meshes` and the like in a module-level dict
+  before calling `bpy.ops.wm.open_mainfile`. Opening a file frees the old data, and those
+  collection objects then point into freed memory.
+- **Fix:** look the collections up after opening (`getattr(bpy.data, kind)`).
+- **How to spot it next time:** the crash log's stack starts in a `BlendData_*_begin`
+  under `pyrna_prop_collection_iter`. Never keep a `bpy.data` collection across a file
+  load.

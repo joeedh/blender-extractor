@@ -2,6 +2,7 @@
 
 #include "base/byte_sink.h"
 #include "blend/info.h"
+#include "blend/links.h"
 #include "export/kinds.h"
 #include "export/mesh/model.h"
 #include "query/eval.h"
@@ -163,8 +164,33 @@ const types::Struct<Output> *Output::defineBindings()
 /* ---- Blend ---- */
 
 Blend::Blend(bx::BlendFile &&file, const util::string &name)
-    : file_(std::move(file)), name_(name)
+    : file_(std::move(file)), name_(name), libs_(file_, view_of(name_), &loader_)
 {
+}
+
+util::string Blend::libraryRequests()
+{
+  loader_.clear_requests();
+  libs_.retry_missing();
+  bx::LinkClosure closure;
+  bx::collect_linked(libs_, closure);
+  bx::JsonWriter w(false);
+  w.begin_array();
+  for (const util::string &r : loader_.requests()) {
+    w.value(view_of(r));
+  }
+  w.end_array();
+  return bx::mesh::make_string(w.text());
+}
+
+void Blend::provideLibrary(const util::string &path, InputBuffer &input)
+{
+  loader_.provide(view_of(path), input.take());
+}
+
+void Blend::refuseLibrary(const util::string &path)
+{
+  loader_.refuse(view_of(path));
 }
 
 bool Blend::info(uint32_t out, bool pretty, int32_t maxItems)
@@ -206,7 +232,8 @@ bool Blend::exportData(uint32_t out,
                        int32_t maxItems,
                        bool pretty,
                        bool buffers,
-                       bool allNormals)
+                       bool allNormals,
+                       bool linked)
 {
   g_last_error = util::string();
   bx::exporter::Kind k;
@@ -244,7 +271,7 @@ bool Blend::exportData(uint32_t out,
   {
     bx::JsonWriter w(&sink, pretty);
     st = bx::exporter::write_document(
-        w, file_, k, view_of(name_), {list.data(), size_t(list.size())}, jopts);
+        w, file_, k, view_of(name_), {list.data(), size_t(list.size())}, linked, jopts);
     if (st.is_ok()) {
       w.finish();
     }
@@ -263,10 +290,19 @@ const types::Struct<Blend> *Blend::defineBindings()
   BIND_STRUCT_METHOD(st, info, MARGS("out", "pretty", "maxItems"));
   BIND_STRUCT_METHOD(
       st, query, MARGS("out", "expr", "depth", "maxItems", "full", "pretty"));
-  BIND_STRUCT_METHOD(
-      st,
-      exportData,
-      MARGS("out", "kind", "names", "maxItems", "pretty", "buffers", "allNormals"));
+  BIND_STRUCT_METHOD(st,
+                     exportData,
+                     MARGS("out",
+                           "kind",
+                           "names",
+                           "maxItems",
+                           "pretty",
+                           "buffers",
+                           "allNormals",
+                           "linked"));
+  BIND_STRUCT_METHOD(st, libraryRequests, MARGS());
+  BIND_STRUCT_METHOD(st, provideLibrary, MARGS("path", "input"));
+  BIND_STRUCT_METHOD(st, refuseLibrary, MARGS("path"));
   return st;
 }
 

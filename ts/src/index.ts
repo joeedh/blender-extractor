@@ -68,7 +68,14 @@ export interface ExportOptions {
   /** Meshes only: which meshes get `corner_normals`. 'custom' (the default) gives them for
    * meshes with custom normals, 'all' for every mesh with faces. */
   normals?: 'custom' | 'all'
+  /** Also export the IDs Blender would load from the file's libraries (those provided
+   * with loadLibraries()), each with `library`, and add a `libraries` list. */
+  linked?: boolean
 }
+
+/** Gets a library file's bytes for loadLibraries(), or null if it is not available.
+ * `path` is the library's path with `//` resolved against the name given to open(). */
+export type LibraryLoader = (path: string) => Uint8Array | null | Promise<Uint8Array | null>
 
 /** A bulk array of the export model. In a parsed buffer-mode export, `data` is a flat
  * typed array of `n` elements times the type's component count. */
@@ -84,6 +91,8 @@ export interface ExportDocument {
   blender: string
   meshes: any[]
   linked: any[]
+  /** With `linked`: the libraries the file needs, and whether they opened. */
+  libraries?: any[]
   buffer?: {bytes: number}
 }
 
@@ -95,6 +104,8 @@ export interface ObjectDocument {
   collections: any[]
   scenes: any[]
   linked: any[]
+  /** With `linked`: the libraries the file needs, and whether they opened. */
+  libraries?: any[]
 }
 
 /** The `export armature` document (docs/data-model-scene.md). */
@@ -103,6 +114,8 @@ export interface ArmatureDocument {
   blender: string
   armatures: any[]
   linked: any[]
+  /** With `linked`: the libraries the file needs, and whether they opened. */
+  libraries?: any[]
 }
 
 /** The `export material` document (docs/data-model-material.md). */
@@ -112,6 +125,8 @@ export interface MaterialDocument {
   materials: any[]
   node_groups: any[]
   linked: any[]
+  /** With `linked`: the libraries the file needs, and whether they opened. */
+  libraries?: any[]
 }
 
 export interface InputView {
@@ -194,7 +209,9 @@ export class Blendex {
   ) {}
 
   /** Opens a .blend file (raw, gzip or zstd) from its bytes. `name` is reported as the
-   * document's `file`. The bytes are copied into wasm memory once. */
+   * document's `file`, and library paths that start with `//` are resolved against it,
+   * so give it a folder when the file links libraries ('scenes/main.blend'). The bytes
+   * are copied into wasm memory once. */
   open(bytes: Uint8Array, name = ''): BlendFile {
     const input = this.allocInput(bytes.length)
     input.view.set(bytes)
@@ -204,19 +221,8 @@ export class Blendex {
   /** Allocates `size` bytes in wasm memory for a caller to fill directly (from a file
    * read or a network stream, say), avoiding a second copy in JS. */
   allocInput(size: number): InputView {
-    if (!Number.isInteger(size) || size < 0 || size > 0xffffffff) {
-      throw new BlendexError('usage', `cannot open ${size} bytes: the limit is 4 GiB`)
-    }
-    const input = this.call(
-      () => this.backend.constructWith('blendex::InputBuffer', 'main', size) as InputBuffer
-    )
-    const ptr = this.call(() => input.data())
-    if (size > 0 && !ptr) {
-      input[Symbol.dispose]()
-      throw new BlendexError('unsupported', `cannot allocate ${size} bytes in wasm memory`)
-    }
-    // Taken after allocating, so the memory has already grown to cover it.
-    const view = new Uint8Array(this.wasm.HEAPU8.buffer, ptr, size)
+    // The view is taken after allocating, so the memory has already grown to cover it.
+    const {buffer: input, view} = this.allocBuffer(size)
     let used = false
     return {
       view,
@@ -242,6 +248,23 @@ export class Blendex {
         }
       },
     }
+  }
+
+  /** @internal An InputBuffer of `size` bytes and a view onto it, for the caller to fill
+   * and dispose. */
+  allocBuffer(size: number): {buffer: InputBuffer; view: Uint8Array} {
+    if (!Number.isInteger(size) || size < 0 || size > 0xffffffff) {
+      throw new BlendexError('usage', `cannot open ${size} bytes: the limit is 4 GiB`)
+    }
+    const buffer = this.call(
+      () => this.backend.constructWith('blendex::InputBuffer', 'main', size) as InputBuffer
+    )
+    const ptr = this.call(() => buffer.data())
+    if (size > 0 && !ptr) {
+      buffer[Symbol.dispose]()
+      throw new BlendexError('unsupported', `cannot allocate ${size} bytes in wasm memory`)
+    }
+    return {buffer, view: new Uint8Array(this.wasm.HEAPU8.buffer, ptr, size)}
   }
 
   /** Bytes of wasm memory in use. It grows up to 1 GiB and never shrinks. */
@@ -322,6 +345,38 @@ export class BlendFile {
     )
   }
 
+  /** The library files the file needs that have been neither provided nor refused.
+   * Following links (in queries, and in exports with `linked`) uses the provided ones;
+   * the rest are `missing`. */
+  libraryRequests(): string[] {
+    return JSON.parse(this.module.call(() => this.blend.libraryRequests()))
+  }
+
+  /** Supplies a library file's bytes (raw, gzip or zstd), or with null marks it missing. */
+  provideLibrary(path: string, bytes: Uint8Array | null): void {
+    if (bytes === null) {
+      this.module.call(() => this.blend.refuseLibrary(path))
+      return
+    }
+    const input = this.module.allocBuffer(bytes.length)
+    try {
+      input.view.set(bytes)
+      this.module.call(() => this.blend.provideLibrary(path, input.buffer))
+    } finally {
+      input.buffer[Symbol.dispose]()
+    }
+  }
+
+  /** Asks `load` for every library the file needs, including libraries of libraries,
+   * until none is left. */
+  async loadLibraries(load: LibraryLoader): Promise<void> {
+    for (let requests = this.libraryRequests(); requests.length; requests = this.libraryRequests()) {
+      for (const path of requests) {
+        this.provideLibrary(path, await load(path))
+      }
+    }
+  }
+
   /** An export document as JSON text, as `blendex export KIND` writes it (`opts.kind`,
    * default 'mesh'). Every ID of the kind when `names` is empty. With `buffers`, use
    * exportMeshes() or exportTo(). */
@@ -348,18 +403,18 @@ export class BlendFile {
   }
 
   /** The object export document, parsed: objects, collections and scenes. */
-  exportObjects(names: string[] = []): ObjectDocument {
-    return JSON.parse(this.exportText(names, {kind: 'object', pretty: false}))
+  exportObjects(names: string[] = [], opts: {linked?: boolean} = {}): ObjectDocument {
+    return JSON.parse(this.exportText(names, {...opts, kind: 'object', pretty: false}))
   }
 
   /** The armature export document, parsed. */
-  exportArmatures(names: string[] = []): ArmatureDocument {
-    return JSON.parse(this.exportText(names, {kind: 'armature', pretty: false}))
+  exportArmatures(names: string[] = [], opts: {linked?: boolean} = {}): ArmatureDocument {
+    return JSON.parse(this.exportText(names, {...opts, kind: 'armature', pretty: false}))
   }
 
   /** The material export document, parsed: materials and the node groups they use. */
-  exportMaterials(names: string[] = []): MaterialDocument {
-    return JSON.parse(this.exportText(names, {kind: 'material', pretty: false}))
+  exportMaterials(names: string[] = [], opts: {linked?: boolean} = {}): MaterialDocument {
+    return JSON.parse(this.exportText(names, {...opts, kind: 'material', pretty: false}))
   }
 
   /** Streams an export document (`opts.kind`, default 'mesh') to `out`. */
@@ -375,7 +430,8 @@ export class BlendFile {
         opts.maxItems ?? -1,
         opts.pretty ?? true,
         opts.buffers ?? false,
-        opts.normals === 'all'
+        opts.normals === 'all',
+        opts.linked ?? false
       )
     )
   }

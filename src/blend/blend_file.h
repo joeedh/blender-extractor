@@ -20,6 +20,8 @@
 
 namespace bx {
 
+class Libraries;
+
 /** The outcome of resolving a stored pointer value. */
 struct Resolved {
   enum class State : uint8_t {
@@ -129,6 +131,22 @@ public:
   /** The ID block that owns `block_index` (itself for an ID block), or -1. */
   int32_t owner_of(int32_t block_index) const;
 
+  /** The library set this file belongs to (null for a file opened alone), and its entry
+   * there (0 for the main file). Set by `Libraries`; the file must not move after. */
+  Libraries *libraries() const
+  {
+    return libs_;
+  }
+  int library_entry() const
+  {
+    return lib_entry_;
+  }
+  void attach(Libraries *libs, int entry)
+  {
+    libs_ = libs;
+    lib_entry_ = entry;
+  }
+
   /** Blocks whose SDNA index is outside the struct table. Zero in valid files. */
   int bad_sdna_index_count() const
   {
@@ -148,6 +166,8 @@ private:
   FileGlobalInfo global_;
   util::Vector<int32_t, 4> id_blocks_;
   int bad_sdna_indices_ = 0;
+  Libraries *libs_ = nullptr;
+  int lib_entry_ = 0;
 
   /* Pointer resolution: every addressable block as (owner, old, block), sorted, so a
    * lookup is a binary search. ID blocks use owner -1: their addresses are file-wide.

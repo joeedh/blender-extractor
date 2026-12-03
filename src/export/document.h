@@ -57,8 +57,30 @@ void begin_document(JsonWriter &w, const BlendFile &f, std::string_view file_lab
  * Empty unless `all` (an export of every ID rather than of named ones). */
 void write_linked(JsonWriter &w, const BlendFile &f, const IdKind &kind, bool all);
 
-/** Writes an IdRef: the name for a local ID, or `{"name", "library"}` for a linked one.
- */
+/** Writes an IdRef: the name for a local ID of the main file, or `{"name", "library"}`
+ * for a linked one or one that lives in a library file. */
 void write_id_ref(JsonWriter &w, const BlendFile &f, int32_t block);
+
+/** An ID to export from a library file. */
+struct LinkedEntry {
+  const BlendFile *file = nullptr;
+  int32_t block = -1;
+};
+
+/**
+ * With `--linked`: the IDs of `kind` that Blender would load from `f`'s libraries
+ * (blend/links.h) and that have their own data there, in the walk's order. Empty when
+ * `f` has no library set or following is off.
+ */
+void linked_entries(const BlendFile &f,
+                    const IdKind &kind,
+                    util::Vector<LinkedEntry, 16> &out);
+
+/** Writes `"library"` for an entry exported from a library file; nothing for the main
+ * file. */
+void write_entry_library(JsonWriter &w, const BlendFile &f);
+
+/** Writes `"libraries": [...]`: the libraries `f` needs, with their state. */
+void write_libraries(JsonWriter &w, const BlendFile &f);
 
 } // namespace bx::exporter

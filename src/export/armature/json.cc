@@ -77,9 +77,9 @@ void write_bone(JsonWriter &w, const Armature &a, const Bone &b)
 
 void write_armature_json(JsonWriter &w, const BlendFile &f, const Armature &a)
 {
-  (void)f;
   w.begin_object();
   w.field("name", std::string_view(a.name.c_str()));
+  write_entry_library(w, f);
   w.key("bones");
   w.begin_array();
   for (const Bone &b : a.bones) {
@@ -122,7 +122,8 @@ void write_armature_json(JsonWriter &w, const BlendFile &f, const Armature &a)
 Status write_armature_document(JsonWriter &w,
                                const BlendFile &f,
                                std::string_view file_label,
-                               std::span<const std::string_view> names)
+                               std::span<const std::string_view> names,
+                               bool linked)
 {
   util::Vector<int32_t, 16> chosen;
   if (Status st = choose(f, ARMATURE_KIND, names, chosen); !st.is_ok()) {
@@ -134,8 +135,18 @@ Status write_armature_document(JsonWriter &w,
   for (int32_t b : chosen) {
     write_armature_json(w, f, export_armature(f, b));
   }
+  util::Vector<LinkedEntry, 16> extra;
+  if (linked) {
+    linked_entries(f, ARMATURE_KIND, extra);
+  }
+  for (const LinkedEntry &e : extra) {
+    write_armature_json(w, *e.file, export_armature(*e.file, e.block));
+  }
   w.end_array();
   write_linked(w, f, ARMATURE_KIND, names.empty());
+  if (linked) {
+    write_libraries(w, f);
+  }
   w.end_object();
   return Status::ok();
 }

@@ -6,8 +6,8 @@ model is what Blender 5.3 shows after it loads the file, whichever version wrote
 ## `blendex export object` and `blendex export armature`
 
 ```
-blendex export object   FILE [NAME...] [--compact]
-blendex export armature FILE [NAME...] [--compact]
+blendex export object   FILE [NAME...] [--compact] [--linked] [--no-libraries]
+blendex export armature FILE [NAME...] [--compact] [--linked] [--no-libraries]
 ```
 
 - **Which IDs:** as for meshes. Without names, every object (or armature) stored in FILE
@@ -15,6 +15,9 @@ blendex export armature FILE [NAME...] [--compact]
 - **In a query:** `| export(object)` and `| export(armature)` write the same model per
   value, for example `object[type == 25] | export(object)`.
 - **No buffer mode:** these documents hold no bulk arrays.
+- **`--linked`:** also exports the objects and collections (or armatures) Blender would
+  load from the file's libraries, each with `"library"`, and adds a `libraries` list
+  ([libraries.md](libraries.md)). IdRefs inside a linked entry carry its library.
 
 ```json
 {

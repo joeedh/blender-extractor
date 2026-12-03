@@ -7,6 +7,7 @@
 
 #include "base/status.h"
 
+#include "litestl/util/string.h"
 #include "litestl/util/vector.h"
 
 #include <string_view>
@@ -30,12 +31,19 @@ struct CommonOptions {
   const char *buffer_path = nullptr;
   /** Corner normals for every mesh, not only those with custom normals (export). */
   bool all_normals = false;
+  /** Never open library files (query, export). */
+  bool no_libraries = false;
+  /** Also export the IDs Blender would load from libraries (export). */
+  bool linked = false;
 };
+
+/** `path` made absolute, for resolving `//` library paths; `path` itself on failure. */
+util::string absolute_path(const char *path);
 
 /**
  * Splits `args` into positional arguments and the common options (`--compact`,
  * `--max-items N`, `--depth N`, `--full`, `--query-file PATH`, `--buffer PATH`,
- * `--normals`). Unknown
+ * `--normals`, `--no-libraries`, `--linked`). Unknown
  * `--` options are an error.
  */
 Status parse_common(int argc,

@@ -75,17 +75,18 @@ Status write_document(JsonWriter &w,
                       Kind kind,
                       std::string_view file_label,
                       std::span<const std::string_view> names,
+                      bool linked,
                       const mesh::JsonOptions &mesh_opts)
 {
   switch (kind) {
   case Kind::Mesh:
-    return mesh::write_export(w, f, file_label, names, mesh_opts);
+    return mesh::write_export(w, f, file_label, names, linked, mesh_opts);
   case Kind::Object:
-    return object::write_object_document(w, f, file_label, names);
+    return object::write_object_document(w, f, file_label, names, linked);
   case Kind::Armature:
-    return armature::write_armature_document(w, f, file_label, names);
+    return armature::write_armature_document(w, f, file_label, names, linked);
   case Kind::Material:
-    return material::write_material_document(w, f, file_label, names);
+    return material::write_material_document(w, f, file_label, names, linked);
   }
   return Status::error(ErrorCode::Usage, "unsupported export kind");
 }

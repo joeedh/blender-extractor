@@ -94,7 +94,7 @@ struct Func {
 };
 
 struct Source {
-  enum class Kind : uint8_t { Ids, File, Blocks, Dna, Libraries };
+  enum class Kind : uint8_t { Ids, File, Blocks, Dna, Libraries, Linked };
   Kind kind = Kind::Ids;
   BlockCode code{};  ///< for Ids
   StrRef type_name;  ///< the word the query used, for messages

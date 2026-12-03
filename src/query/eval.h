@@ -38,7 +38,8 @@ struct Item {
     Keys,      ///< `s`: member names of a struct
     Raw,       ///< `offset`, `size`, `index` (block or -1): bytes as hex
     File,      ///< the file summary
-    Export, ///< `index`: an ID block; `i`: its `exporter::Kind`, plus `k_export_normals`
+    Export,  ///< `index`: an ID block; `i`: its `exporter::Kind`, plus `k_export_normals`
+    Library, ///< `index`: an entry of the main file's `Libraries`
   };
   Kind kind = Kind::Null;
   StructView s;
@@ -54,6 +55,9 @@ struct Item {
   int comps = 1;
   /** For Int: written as a "0x…" string (addresses). */
   bool hex = false;
+  /** The file `index` or `offset` refer to, for kinds without a view; null for the main
+   * file. */
+  const BlendFile *file = nullptr;
 };
 
 using ItemList = util::Vector<Item, 4>;
@@ -81,7 +85,11 @@ public:
   }
   Item normalize(Item it) const;
   bool is_id_root(const StructView &s) const;
-  std::string_view id_display_name(int32_t block) const;
+  std::string_view id_display_name(const BlendFile &f, int32_t block) const;
+  /** The file an item's data lives in. */
+  const BlendFile &file_of(const Item &it) const;
+  /** A link placeholder, followed into its library when following is on. */
+  Item follow(Item it) const;
 
 private:
   Status source(Stream &out);
@@ -104,6 +112,7 @@ private:
   bool is_array_like(const Item &it) const;
   /** A linked ID's placeholder: a bare `ID` struct with no data of its type. */
   bool is_placeholder(const Item &it) const;
+  Status library_member(const Item &it, std::string_view name, int col, Item &out) const;
   void elements(const Item &it, ItemList &out) const;
   int64_t element_count(const Item &it) const;
   Item element_at(const Item &it, int64_t i) const;

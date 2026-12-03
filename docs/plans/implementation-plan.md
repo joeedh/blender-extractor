@@ -550,10 +550,9 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
 9. **Materials.** Settings, shader node trees and node groups as Blender 5.3 loads them
    (`docs/plans/m9-materials.md`).
 10. **Mesh extras.** MFace conversion (pre-2.63 files), custom-normal decoding, `MDisps`.
-11. **Optional, not requested.**
-   - Following linked libraries: a lazy `LibraryResolver` (native, plus a JS callback in
-     wasm), `$libraries`, the `lib:` selector. Tested on `Scene1` and `Female1`.
-   - Seek-table random access and mmap.
+11. **Following linked libraries** (`docs/plans/m11-libraries.md`): queries follow linked
+    IDs, `$libraries` and `$linked`, `--linked` exports, library files from JavaScript.
+12. **Optional, not requested.** Seek-table random access and mmap.
 
 ## Progress
 
@@ -705,6 +704,17 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
   - **Fixes on the way:** big-endian files listed no IDs; `read_column` truncated `U32`
     values in byte-swapped files; old files now get crease and bevel weights when their
     `cd_flag` is unset.
+- **Milestone 11 (linked libraries): done, 2026-12-03.** The record is in
+  `docs/plans/m11-libraries.md`; the behaviour in `docs/libraries.md`.
+  - **Queries** follow linked IDs into their library files, by default (`--no-libraries`
+    turns it off). New sources: `$libraries` and `$linked`. Placeholders that cannot be
+    followed get `$unresolved`.
+  - **Exports:** `--linked` adds every ID of the document's kinds that Blender would load,
+    exported from its library file, plus a `libraries` list.
+  - **TypeScript:** `loadLibraries`, `libraryRequests`, `provideLibrary`, and `linked` in
+    the export options.
+  - **Oracle:** on all 16 corpus files that link libraries, blendex's linked IDs are the
+    ones Blender 5.3 loads, and every linked entry equals its library's direct export.
 
 ## Decisions (user, 2026-12-02)
 

@@ -29,7 +29,11 @@ covers how file data is written. Code: `src/value/json_writer.*` (the writer) an
 
 - `$type` is the struct name as stored in the file. Old files keep old names (`Lamp`).
 - `$id` is present on ID structs: the 2-letter code and the name without its prefix.
-- `$library` is present on linked IDs: the library path as stored (`//..\rig.blend`).
+- `$library` is present on IDs from a library: the library's display path
+  (`//..\rig.blend`; see [libraries.md](libraries.md), "Labels"). That covers the
+  placeholders of linked IDs and the IDs a query followed into a library file.
+- `$unresolved` is present on a placeholder that could not be followed into its library:
+  `"missing_library"`, `"missing_id"` or `"main_file"`.
 - Members appear in file order, under their stored names (`totvert`, not `verts_num`).
   Queries accept either name.
 - Keys starting with `$` are always metadata. No DNA member name starts with `$`.

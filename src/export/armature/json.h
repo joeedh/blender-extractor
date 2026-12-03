@@ -21,6 +21,7 @@ void write_armature_json(JsonWriter &w, const BlendFile &f, const Armature &a);
 Status write_armature_document(JsonWriter &w,
                                const BlendFile &f,
                                std::string_view file_label,
-                               std::span<const std::string_view> names);
+                               std::span<const std::string_view> names,
+                               bool linked);
 
 } // namespace bx::armature

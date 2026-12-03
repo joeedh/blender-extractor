@@ -34,6 +34,8 @@ doc.meshes[0].topology.corner_verts.data // an Int32Array
 file.exportObjects()                     // `blendex export object`, parsed
 file.exportText([], {kind: 'armature'})  // `blendex export armature`, as text
 file.exportMaterials(['Skin'])           // `blendex export material`, parsed
+await file.loadLibraries(load)           // library files, from JavaScript
+file.exportObjects([], {linked: true})   // `blendex export object --linked`
 ```
 
 - **`loadBlendex(wasmBytes)`** instantiates a module. Each module has its own memory, and
@@ -64,6 +66,15 @@ file.exportMaterials(['Skin'])           // `blendex export material`, parsed
   armature documents (`data-model-scene.md`), parsed. They have no buffer mode.
 - **`exportMaterials(names)`** returns the material document (`data-model-material.md`),
   parsed: the materials and the node groups they use. No buffer mode either.
+- **Libraries:** the module has no file system, so library files come from JavaScript.
+  - `loadLibraries(load)` calls `load(path)` for every library file needed, including the
+    libraries of libraries. `load` returns the bytes, or `null` for a missing file.
+  - `libraryRequests()` and `provideLibrary(path, bytes | null)` do the same one step at
+    a time.
+  - `//` paths are resolved against the `name` given to `open`, so give it the file's
+    path.
+  - `linked: true` (any export) does what the CLI's `--linked` does.
+  - See [libraries.md](libraries.md).
 - **Streaming:** `infoTo`, `queryTo` and `exportTo` (with `kind`; `exportMeshesTo` is
   the mesh shorthand) pass the output to an
   `OutputSink` as it is written:

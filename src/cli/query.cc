@@ -1,6 +1,7 @@
 /* `blendex query FILE EXPR`: evaluates a query (docs/query.md) and prints JSON. */
 
 #include "blend/blend_file.h"
+#include "blend/libraries.h"
 #include "cli/commands.h"
 #include "fileio/file_bytes.h"
 #include "query/eval.h"
@@ -50,7 +51,7 @@ Status run_query(int argc, char **argv)
     return Status::error(
         ErrorCode::Usage,
         "usage: blendex query FILE EXPR [--depth N] [--max-items N] [--full] "
-        "[--compact], or blendex query FILE --query-file PATH|-");
+        "[--compact] [--no-libraries], or blendex query FILE --query-file PATH|-");
   }
   util::Vector<char, 256> text;
   if (opts.query_file) {
@@ -67,6 +68,9 @@ Status run_query(int argc, char **argv)
   if (!opened.is_ok()) {
     return opened.status();
   }
+  DiskLoader loader;
+  const util::string path = absolute_path(args[0]);
+  Libraries libs(*opened, path.c_str(), opts.no_libraries ? nullptr : &loader);
   MaterializeOptions mopts;
   mopts.depth = opts.depth;
   mopts.max_items = opts.max_items;

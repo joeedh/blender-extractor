@@ -94,6 +94,8 @@ struct Target {
     Bytes,    ///< raw bytes of unknown type
   };
   Shape shape = Shape::Null;
+  /** The file holding the target (and the pointer); null for a default Target. */
+  const BlendFile *file = nullptr;
   uint64_t old = 0;
   int32_t block = -1;
   int32_t owner = -1; ///< scope for pointers inside the target
@@ -136,6 +138,10 @@ public:
   size_t offset() const
   {
     return offset_;
+  }
+  const BlendFile &file() const
+  {
+    return *file_;
   }
   int32_t owner() const
   {

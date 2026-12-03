@@ -13,6 +13,7 @@ those of `output-format.md`.
 
 ```
 blendex export mesh FILE [NAME...] [--max-items N] [--compact] [--buffer PATH] [--normals]
+                         [--linked] [--no-libraries]
 ```
 
 - **Which meshes:** without names, it exports every mesh stored in FILE with its own
@@ -26,6 +27,9 @@ blendex export mesh FILE [NAME...] [--max-items N] [--compact] [--buffer PATH] [
   refers to them by offset (`output-format.md`, "Buffer mode").
 - **`--normals`:** writes `corner_normals` for every mesh with faces, not only for meshes
   with custom normals.
+- **`--linked`:** also exports the meshes Blender would load from the file's libraries,
+  each from its library file and with `"library"`, and adds a `libraries` list. See
+  [libraries.md](libraries.md).
 
 The output looks like this:
 
@@ -43,7 +47,7 @@ The output looks like this:
 
 - **`blender`:** the version and subversion that wrote the file.
 - **`linked`:** meshes in the file that have no data of their own there.
-  - A **linked mesh** lives in another file; export it from that file.
+  - A **linked mesh** lives in another file; export it from that file, or use `--linked`.
   - A **library override** (`override_of`) is rebuilt by Blender from the mesh it overrides
     whenever the file loads, so its stored layers are not its real data.
 

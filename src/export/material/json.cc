@@ -272,6 +272,7 @@ void write_material_json(JsonWriter &w, const BlendFile &f, const Material &m)
 {
   w.begin_object();
   w.field("name", sv(m.name));
+  write_entry_library(w, f);
   w.field("grease_pencil", m.grease_pencil);
   w.key("settings");
   write_settings(
@@ -292,6 +293,7 @@ void write_node_group_json(JsonWriter &w, const BlendFile &f, const NodeGroup &g
 {
   w.begin_object();
   w.field("name", sv(g.name));
+  write_entry_library(w, f);
   write_interface(w, g);
   write_tree(w, f, g.tree);
   write_warnings(w, g.warnings);
@@ -309,7 +311,8 @@ void write_one_material(JsonWriter &w, const BlendFile &f, int32_t block)
 Status write_material_document(JsonWriter &w,
                                const BlendFile &f,
                                std::string_view file_label,
-                               std::span<const std::string_view> names)
+                               std::span<const std::string_view> names,
+                               bool linked)
 {
   util::Vector<int32_t, 16> chosen;
   if (Status st = choose(f, MATERIAL_KIND, names, chosen); !st.is_ok()) {
@@ -324,6 +327,16 @@ Status write_material_document(JsonWriter &w,
     export_material(f, b, facts, m);
     write_material_json(w, f, m);
   }
+  util::Vector<LinkedEntry, 16> extra, extra_groups;
+  if (linked) {
+    linked_entries(f, MATERIAL_KIND, extra);
+    linked_entries(f, NODE_GROUP_KIND, extra_groups);
+  }
+  for (const LinkedEntry &e : extra) {
+    Material m;
+    export_material(*e.file, e.block, file_facts(*e.file), m);
+    write_material_json(w, *e.file, m);
+  }
   w.end_array();
   util::Vector<int32_t, 16> groups;
   groups_for(
@@ -335,8 +348,18 @@ Status write_material_document(JsonWriter &w,
     export_node_group(f, b, facts, g);
     write_node_group_json(w, f, g);
   }
+  for (const LinkedEntry &e : extra_groups) {
+    if (is_shader_group(*e.file, e.block)) {
+      NodeGroup g;
+      export_node_group(*e.file, e.block, file_facts(*e.file), g);
+      write_node_group_json(w, *e.file, g);
+    }
+  }
   w.end_array();
   write_linked(w, f, MATERIAL_KIND, names.empty());
+  if (linked) {
+    write_libraries(w, f);
+  }
   w.end_object();
   return Status::ok();
 }

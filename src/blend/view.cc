@@ -178,6 +178,7 @@ Target resolve_target(const BlendFile &file,
                       int pointer_depth)
 {
   Target t;
+  t.file = &file;
   t.old = old;
   if (old == 0) {
     return t;

@@ -4,6 +4,7 @@
  * (docs/output-format.md). */
 
 #include "blend/blend_file.h"
+#include "blend/libraries.h"
 #include "cli/commands.h"
 #include "export/kinds.h"
 #include "fileio/file_bytes.h"
@@ -54,7 +55,8 @@ Status run_export(int argc, char **argv)
   if (args.size() < 2 || !exporter::parse_kind(args[0], kind)) {
     return Status::error(ErrorCode::Usage,
                          "usage: blendex export KIND FILE [NAME...] [--max-items N] "
-                         "[--compact] [--buffer PATH] [--normals], where KIND is %s",
+                         "[--compact] [--buffer PATH] [--normals] [--linked] "
+                         "[--no-libraries], where KIND is %s",
                          exporter::kind_list());
   }
   if (opts.buffer_path && kind != exporter::Kind::Mesh) {
@@ -64,6 +66,9 @@ Status run_export(int argc, char **argv)
   if (!opened.is_ok()) {
     return opened.status();
   }
+  DiskLoader loader;
+  const util::string path = absolute_path(args[1]);
+  Libraries libs(*opened, path.c_str(), opts.no_libraries ? nullptr : &loader);
   util::Vector<std::string_view, 8> names;
   for (size_t i = 2; i < args.size(); i++) {
     names.append(std::string_view(args[i]));
@@ -84,8 +89,13 @@ Status run_export(int argc, char **argv)
   jopts.all_normals = opts.all_normals;
 
   JsonWriter w(stdout, opts.pretty);
-  Status st = exporter::write_document(
-      w, *opened, kind, args[1], {names.data(), size_t(names.size())}, jopts);
+  Status st = exporter::write_document(w,
+                                       *opened,
+                                       kind,
+                                       args[1],
+                                       {names.data(), size_t(names.size())},
+                                       opts.linked,
+                                       jopts);
   if (st.is_ok()) {
     w.finish();
   }

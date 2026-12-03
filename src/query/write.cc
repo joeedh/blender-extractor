@@ -1,5 +1,6 @@
 /* Writing query results: one item, and the whole stream (`run_query`). */
 
+#include "blend/libraries.h"
 #include "export/kinds.h"
 #include "query/eval.h"
 #include "query/parser.h"
@@ -157,12 +158,15 @@ void write_file_summary(JsonWriter &w, const BlendFile &f)
 } // namespace
 
 void write_item(const Evaluator &ev,
-                Materializer &m,
+                Materializer &main_m,
                 JsonWriter &w,
                 const Item &it,
                 const MaterializeOptions &opts)
 {
-  const BlendFile &f = ev.file();
+  /* Items from a library file are written with a materializer for that file. */
+  const BlendFile &f = ev.file_of(it);
+  Materializer lib_m(f, w, opts);
+  Materializer &m = &f == &ev.file() ? main_m : lib_m;
   switch (it.kind) {
   case Item::Kind::Struct:
     m.write_struct(it.s, opts.depth);
@@ -248,6 +252,19 @@ void write_item(const Evaluator &ev,
   case Item::Kind::Schema:
     write_struct_schema(w, f.sdna(), it.index);
     return;
+  case Item::Kind::Library: {
+    const Libraries &libs = *ev.file().libraries();
+    const LibraryEntry &e = libs.entry(it.index);
+    w.begin_object();
+    w.field("path", libs.label(it.index));
+    w.field("resolved", std::string_view(e.key.c_str(), e.key.size()));
+    w.field("status", library_state_name(e.state));
+    if (e.message.size() > 0) {
+      w.field("message", std::string_view(e.message.c_str(), e.message.size()));
+    }
+    w.end_object();
+    return;
+  }
   case Item::Kind::Keys:
     w.begin_array(true);
     for (const Member &mem : f.sdna().members(it.index)) {

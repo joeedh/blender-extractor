@@ -112,6 +112,7 @@ Status Evaluator::functions(Stream &io)
       for (const Item &it : io.items) {
         Item r;
         r.kind = Item::Kind::Raw;
+        r.file = &file_of(it);
         switch (it.kind) {
         case Item::Kind::Struct:
           r.offset = it.s.offset();
@@ -126,7 +127,7 @@ Status Evaluator::functions(Stream &io)
             return error(fn.col, "'raw' of a null or dangling pointer");
           }
           r.offset = it.t.offset;
-          r.size = file_.blocks()[it.t.block].length;
+          r.size = it.t.file->blocks()[it.t.block].length;
           break;
         case Item::Kind::PrimElem:
           r.offset = it.offset;
@@ -145,15 +146,16 @@ Status Evaluator::functions(Stream &io)
       if (!fn.has_arg) {
         return error(fn.col, "'as' needs a struct name: as(Mesh)");
       }
-      const int s = find_struct_any(file_.sdna(), q_.str(fn.arg));
-      if (s == -1) {
-        return error(fn.col,
-                     "this file's DNA has no struct named '%.*s'",
-                     int(fn.arg.len),
-                     q_.str(fn.arg).data());
-      }
-      const int64_t size = file_.sdna().struct_at(s).size;
       for (const Item &it : io.items) {
+        const BlendFile &f = file_of(it);
+        const int s = find_struct_any(f.sdna(), q_.str(fn.arg));
+        if (s == -1) {
+          return error(fn.col,
+                       "this file's DNA has no struct named '%.*s'",
+                       int(fn.arg.len),
+                       q_.str(fn.arg).data());
+        }
+        const int64_t size = f.sdna().struct_at(s).size;
         Item r;
         if (it.kind == Item::Kind::Target && it.t.found()) {
           /* Reinterpret the whole block. */
@@ -161,7 +163,7 @@ Status Evaluator::functions(Stream &io)
           r.t = it.t;
           r.t.shape = Target::Shape::Structs;
           r.t.struct_index = s;
-          r.t.count = size > 0 ? file_.blocks()[it.t.block].length / size : 0;
+          r.t.count = size > 0 ? f.blocks()[it.t.block].length / size : 0;
           out.append(normalize(r));
           continue;
         }
@@ -171,7 +173,7 @@ Status Evaluator::functions(Stream &io)
           const int32_t owner =
               it.kind == Item::Kind::Struct ? it.s.owner() : it.f.owner();
           r.kind = Item::Kind::Struct;
-          r.s = StructView(&file_, s, off, owner);
+          r.s = StructView(&f, s, off, owner);
           out.append(r);
           continue;
         }
@@ -196,25 +198,27 @@ Status Evaluator::functions(Stream &io)
       }
       const exporter::IdKind &idk = exporter::id_kind(kind);
       for (const Item &it : io.items) {
+        const BlendFile &f = file_of(it);
         const int32_t b = it.kind == Item::Kind::Struct ? it.s.owner() : -1;
-        const bool is_id = b >= 0 && it.s.offset() == size_t(file_.blocks()[b].offset);
-        if (!is_id || !exporter::is_kind(file_, b, idk)) {
+        const bool is_id = b >= 0 && it.s.offset() == size_t(f.blocks()[b].offset);
+        if (!is_id || !exporter::is_kind(f, b, idk)) {
           return error(fn.col,
                        "export(%s) takes %s IDs, such as %s[*]",
                        idk.word,
                        idk.word,
                        idk.word);
         }
-        if (!exporter::is_exportable(file_, b, idk)) {
+        if (!exporter::is_exportable(f, b, idk)) {
           return error(fn.col,
                        "%s '%.*s' is linked or a library override; it has no data of its "
                        "own in this file",
                        idk.word,
-                       int(file_.id_name(file_.blocks()[b]).size()) - 2,
-                       file_.id_name(file_.blocks()[b]).data() + 2);
+                       int(f.id_name(f.blocks()[b]).size()) - 2,
+                       f.id_name(f.blocks()[b]).data() + 2);
         }
         Item r;
         r.kind = Item::Kind::Export;
+        r.file = &f;
         r.index = b;
         r.i = int64_t(kind) | (normals ? k_export_normals : 0);
         out.append(r);

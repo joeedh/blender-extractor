@@ -1,7 +1,7 @@
 # Queries
 
 ```
-blendex query FILE 'QUERY' [--depth N] [--max-items N] [--full] [--compact]
+blendex query FILE 'QUERY' [--depth N] [--max-items N] [--full] [--compact] [--no-libraries]
 blendex query FILE --query-file PATH      # or --query-file - to read stdin
 ```
 
@@ -9,6 +9,9 @@ A query picks data out of a .blend file and prints it as JSON, following
 [output-format.md](output-format.md). Errors exit with code 3 and say which column of the
 query is at fault. Where it helps, the error also lists the alternatives (the struct's
 members, or the IDs that do exist).
+
+Linked IDs are followed into their library files unless `--no-libraries` is given; see
+[libraries.md](libraries.md).
 
 ## Examples
 
@@ -21,7 +24,9 @@ mesh["Body"].vdata.layers[*].name             CustomData layer names
 mesh["Body"].vdata.layers["UVMap"].data[0:4]  the first four elements of a layer
 mesh["Body"].mvert | len                      element count of an array
 object["Rig"].modifiers[*].name               list items, base-struct members
-mesh[lib:"rig.blend":"Body"]                  a linked ID
+mesh[lib:"rig.blend":"Body"]                  a linked ID, read from its library
+$libraries[*].status                          the library files, and whether they opened
+$linked[*].name                               every ID Blender would load from them
 $blocks[code == "ME"]                         block headers
 $blocks[old == 0x1a2b]                        find a block by address
 $dna.Mesh                                     the file's definition of a struct
@@ -40,7 +45,7 @@ mesh["Body"] | keys                           member names
 
 ```
 query     := source ('[' selector ']')? step* ('|' func)*
-source    := idtype | '$file' | '$blocks' | '$dna' ('.' StructName)?
+source    := idtype | '$file' | '$blocks' | '$dna' ('.' StructName)? | '$libraries' | '$linked'
 step      := '.' member | '[' selector ']'
 selector  := INT | INT? ':' INT? | '*' | STRING | 'lib' ':' STRING ':' STRING | predicate
 predicate := conj ('or' conj)*
@@ -68,6 +73,8 @@ func      := count | first | len | keys | values | schema | raw | as(StructName)
 | `$blocks` | one entry per block: `index`, `code`, `struct`, `count`, `length`, `old`, `owner` |
 | `$dna` | one entry per struct: `name`, `size`, `members` |
 | `$dna.Mesh` | that struct's definition (stored or current name) |
+| `$libraries` | one entry per library file Blender would open: `path`, `resolved`, `status`, `message` ([libraries.md](libraries.md)) |
+| `$linked` | every ID Blender would load from the libraries, read from its library file |
 
 ID type words: scene, library, object, mesh, curve, metaball, material, texture, image,
 lattice, light (lamp), camera, shapekey (key), world, screen, font, text, speaker, sound,
@@ -100,8 +107,9 @@ stream.
   - **Arrays and lists:** `.member` on an array or a `ListBase` applies to every element.
   - **Missing members:** values that lack the member are dropped, such as cameras when
     asking `object[*].data.totvert`. It is an error only when *no* value has it, which is
-    usually a typo, and the error lists the members that exist. Linked placeholders hold no
-    data and are always dropped silently.
+    usually a typo, and the error lists the members that exist. A linked ID reads as the ID
+    in its library file. A placeholder that cannot be followed (its library is missing,
+    say) holds no data and is always dropped silently.
 - **`[selector]` after a step:** it applies to each value.
   - **Index and slice:** `[i]` (negative counts from the end) and `[a:b]` (half-open, either
     bound optional) index arrays and lists.

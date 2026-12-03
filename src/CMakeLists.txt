@@ -9,6 +9,12 @@ add_library(bx_core STATIC
   blend/blend_file.h
   blend/info.cc
   blend/info.h
+  blend/lib_path.cc
+  blend/lib_path.h
+  blend/libraries.cc
+  blend/libraries.h
+  blend/links.cc
+  blend/links.h
   blend/view.cc
   blend/view.h
   fileio/compression.cc

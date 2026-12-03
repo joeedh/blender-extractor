@@ -97,10 +97,13 @@ private:
         }
       } else if (t.text == "libraries") {
         src.kind = Source::Kind::Libraries;
+      } else if (t.text == "linked") {
+        src.kind = Source::Kind::Linked;
       } else {
         return Status::error(
             ErrorCode::Query,
-            "column %d: unknown source '$%.*s'; expected $file, $blocks or $dna",
+            "column %d: unknown source '$%.*s'; expected $file, $blocks, $dna, "
+            "$libraries or $linked",
             t.col,
             int(t.text.size()),
             t.text.data());

@@ -142,6 +142,7 @@ void write_object_json(JsonWriter &w, const BlendFile &f, const Object &o)
 {
   w.begin_object();
   w.field("name", std::string_view(o.name.c_str()));
+  write_entry_library(w, f);
   name_or_number(w, "type", object_type_name(o.type), o.type);
 
   w.key("data");
@@ -297,25 +298,35 @@ void write_members(JsonWriter &w, const BlendFile &f, const StructView &c)
 
 } // namespace
 
-void write_collections(JsonWriter &w, const BlendFile &f)
+static void write_collection(JsonWriter &w, const BlendFile &f, int32_t b)
+{
+  const StructView c = id_view(f, b);
+  w.begin_object();
+  w.field("name", id_name(f, b));
+  write_entry_library(w, f);
+  write_members(w, f, c);
+  const int64_t flag = get_int(c, "flag");
+  w.field("hide_viewport", (flag & 1) != 0);
+  w.field("hide_render", (flag & 8) != 0);
+  float offset[3] = {0, 0, 0};
+  get_floats(c, "instance_offset", offset, 3);
+  field_floats(w, "instance_offset", offset, 3);
+  w.end_object();
+}
+
+void write_collections(JsonWriter &w,
+                       const BlendFile &f,
+                       std::span<const LinkedEntry> extra)
 {
   w.key("collections");
   w.begin_array();
   for (int32_t b : f.id_blocks()) {
-    if (!is_exportable(f, b, COLLECTION_KIND)) {
-      continue;
+    if (is_exportable(f, b, COLLECTION_KIND)) {
+      write_collection(w, f, b);
     }
-    const StructView c = id_view(f, b);
-    w.begin_object();
-    w.field("name", id_name(f, b));
-    write_members(w, f, c);
-    const int64_t flag = get_int(c, "flag");
-    w.field("hide_viewport", (flag & 1) != 0);
-    w.field("hide_render", (flag & 8) != 0);
-    float offset[3] = {0, 0, 0};
-    get_floats(c, "instance_offset", offset, 3);
-    field_floats(w, "instance_offset", offset, 3);
-    w.end_object();
+  }
+  for (const LinkedEntry &e : extra) {
+    write_collection(w, *e.file, e.block);
   }
   w.end_array();
 }
@@ -349,7 +360,8 @@ void write_scenes(JsonWriter &w, const BlendFile &f)
 Status write_object_document(JsonWriter &w,
                              const BlendFile &f,
                              std::string_view file_label,
-                             std::span<const std::string_view> names)
+                             std::span<const std::string_view> names,
+                             bool linked)
 {
   util::Vector<int32_t, 16> chosen;
   if (Status st = choose(f, OBJECT_KIND, names, chosen); !st.is_ok()) {
@@ -362,10 +374,38 @@ Status write_object_document(JsonWriter &w,
   for (int32_t b : chosen) {
     write_object_json(w, f, builder.get(b));
   }
+  util::Vector<LinkedEntry, 16> objects, collections;
+  if (linked) {
+    linked_entries(f, OBJECT_KIND, objects);
+    linked_entries(f, COLLECTION_KIND, collections);
+  }
+  /* One builder per library file, in the order the files first appear. */
+  util::Vector<const BlendFile *, 8> files;
+  for (const LinkedEntry &e : objects) {
+    bool seen = false;
+    for (const BlendFile *x : files) {
+      seen = seen || x == e.file;
+    }
+    if (!seen) {
+      files.append(e.file);
+    }
+  }
+  for (const BlendFile *lf : files) {
+    Builder lib_builder(*lf);
+    for (const LinkedEntry &e : objects) {
+      if (e.file == lf) {
+        write_object_json(w, *lf, lib_builder.get(e.block));
+      }
+    }
+  }
   w.end_array();
-  write_collections(w, f);
+  write_collections(
+      w, f, std::span<const LinkedEntry>(collections.data(), collections.size()));
   write_scenes(w, f);
   write_linked(w, f, OBJECT_KIND, names.empty());
+  if (linked) {
+    write_libraries(w, f);
+  }
   w.end_object();
   return Status::ok();
 }
