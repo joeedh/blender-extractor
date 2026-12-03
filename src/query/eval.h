@@ -17,6 +17,9 @@
 
 namespace bx::query {
 
+/** Set in an Export item's `i` when the query asked for `export(mesh, normals)`. */
+inline constexpr int64_t k_export_normals = int64_t(1) << 16;
+
 struct Item {
   enum class Kind : uint8_t {
     Struct,   ///< `s`
@@ -35,7 +38,7 @@ struct Item {
     Keys,      ///< `s`: member names of a struct
     Raw,       ///< `offset`, `size`, `index` (block or -1): bytes as hex
     File,      ///< the file summary
-    Export,    ///< `index`: an ID block; `i`: its `exporter::Kind`
+    Export, ///< `index`: an ID block; `i`: its `exporter::Kind`, plus `k_export_normals`
   };
   Kind kind = Kind::Null;
   StructView s;

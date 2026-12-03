@@ -301,6 +301,43 @@ void write_mesh_json(JsonWriter &w, const Mesh &m, const JsonOptions &opts)
     w.null();
   }
 
+  w.key("multires");
+  if (m.has_multires) {
+    const Multires &mr = m.multires;
+    const int64_t n = m.corners * mr.grid_size * mr.grid_size;
+    w.begin_object();
+    w.field("grid_size", mr.grid_size);
+    w.key("displacements");
+    write_bulk(w, "float3", Prim::F32, 3, n, mr.displacements.data(), opts);
+    w.key("hidden");
+    if (mr.has_hidden) {
+      write_bulk(w, "bool", Prim::Bool, 1, n, mr.hidden.data(), opts);
+    } else {
+      w.null();
+    }
+    w.key("mask");
+    if (mr.has_mask) {
+      w.begin_object();
+      w.field("grid_size", mr.mask_grid_size);
+      w.key("data");
+      const int64_t mn = m.corners * mr.mask_grid_size * mr.mask_grid_size;
+      write_bulk(w, "float", Prim::F32, 1, mn, mr.mask.data(), opts);
+      w.end_object();
+    } else {
+      w.null();
+    }
+    w.end_object();
+  } else {
+    w.null();
+  }
+
+  w.key("corner_normals");
+  if (m.has_corner_normals) {
+    write_bulk(w, "float3", Prim::F32, 3, m.corners, m.corner_normals.data(), opts);
+  } else {
+    w.null();
+  }
+
   w.key("materials");
   w.begin_array(true);
   for (int i = 0; i < int(m.materials.size()); i++) {

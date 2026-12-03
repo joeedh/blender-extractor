@@ -177,3 +177,37 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
   start inactive, and the after-load rule picks one active output per type.
 - **How to spot it next time:** grep `node_decls.inc` for `BX_NODE_BEGIN(` names ending
   in a digit.
+
+### A big-endian file lists no IDs
+
+- **Symptom:** `blendex info` on a file saved on a big-endian machine (PowerPC Mac, SGI)
+  shows blocks but no meshes, objects or other IDs.
+- **Cause:** big-endian Blender stored a two-character ID code as an int, so the code
+  bytes read `\0\0OB`, not `OB\0\0`. Nothing matched the ID codes.
+- **Fix:** `read_bhead` (`src/format/blocks.cc`) turns `\0\0XY` into `XY\0\0`.
+- **How to spot it next time:** `blendex query FILE '$blocks[*].code'`; codes starting
+  with two NULs mean this.
+
+### Only the low byte of a uint32 survives in big-endian files
+
+- **Symptom:** the multires `hidden` bitmap lost every bit above bit 7, only in
+  big-endian files.
+- **Cause:** `read_column` converts through `store()`, which had no `U32` case and wrote a
+  single byte. Little-endian reads of the same type take the `memcpy` fast path, so they
+  were fine.
+- **Fix:** `store()` handles `U32`.
+- **How to spot it next time:** a synthetic test in both byte orders
+  (`tests/test_export_mesh_extras.cc` does this). Any destination `Prim` that `store()`
+  does not list falls into its one-byte default.
+
+### MFace UV maps or colors are active in blendex but not in Blender
+
+- **Symptom:** the mesh oracle reported `uv_maps.active` (or `color_attributes.active`)
+  as the converted layer for blendex and `None` for Blender, on 2.57 files.
+- **Cause:** in 5.3 the MFace conversion runs after the attributes have moved into
+  attribute storage, so setting the old CustomData active flags has no effect. Converted
+  layers are never active.
+- **Fix:** `adapt_mface.cc` sets no active, render or default names.
+- **How to spot it next time:** a rule that copies CustomData active indices is only
+  right if it runs, in Blender, before `mesh_convert_customdata_to_storage`. Check where
+  the versioning code sits (`do_versions` or after linking).

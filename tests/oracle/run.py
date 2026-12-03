@@ -1,9 +1,10 @@
 """Runs the mesh oracle over corpus files and prints a pass/fail line per file.
 
     python tests/oracle/run.py [FILE...] [--list PATHS.txt] [--blender PATH] [--out DIR]
-                               [--verbose]
+                               [--verbose] [--normals] [--old]
 
-Without files it runs the 10 MVP files (CLAUDE.md). Outputs go to build/oracle/, which is
+Without files it runs the 10 MVP files (CLAUDE.md). `--old` adds Blender's own pre-2.80
+test files listed in old_files.txt (in $BLENDER_TESTS). Outputs go to build/oracle/, which is
 never committed: they are derived from the user's private files.
 """
 
@@ -14,6 +15,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CORPUS = os.environ.get("BLENDEX_CORPUS", "C:/blender/characters")
+BLENDER_TESTS = os.environ.get("BLENDER_TESTS", "C:/dev/blender/main/tests/files")
 BLENDER = "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"
 MVP = [
     "pipe fox.blend",
@@ -51,10 +53,16 @@ def main():
     blender = option("--blender", BLENDER)
     out = option("--out", os.path.join(ROOT, "build", "oracle"))
     verbose = "--verbose" in sys.argv
+    # Corner normals for every mesh, which checks the fan code on the whole corpus.
+    extra = ["--normals"] if "--normals" in sys.argv else []
     listing = option("--list", None)
     names = [a for a in sys.argv[1:] if not a.startswith("--")]
     if listing:
         names += [line.strip() for line in open(listing, encoding="utf-8") if line.strip()]
+    if "--old" in sys.argv:
+        with open(os.path.join(ROOT, "tests", "oracle", "old_files.txt"), encoding="utf-8") as f:
+            rel = [line.strip() for line in f if line.strip() and not line.startswith("#")]
+        names += [os.path.join(BLENDER_TESTS, r).replace(os.sep, "/") for r in rel]
     names = names or MVP
     exe = os.path.join(ROOT, "build", "windows", "src", "blendex.exe")
     os.makedirs(out, exist_ok=True)
@@ -67,7 +75,7 @@ def main():
         ours = os.path.join(out, stem + ".blendex.json")
         oracle = os.path.join(out, stem + ".oracle.json")
         with open(ours, "wb") as f:
-            r = subprocess.run([exe, "export", "mesh", path, "--compact"], stdout=f)
+            r = subprocess.run([exe, "export", "mesh", path, "--compact"] + extra, stdout=f)
         if r.returncode:
             print(f"FAIL {name}: blendex exited {r.returncode}")
             failed += 1

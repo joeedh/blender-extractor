@@ -136,6 +136,9 @@ void test_layout(Endian endian, int ptr, HeaderStyle style)
   expect_error("$file | export(mesh)", "takes mesh IDs");
   expect_error("mesh[0] | export(object)", "takes object IDs");
   expect_error("mesh[0] | export(scene)", "export(material)");
+  expect_error("mesh[0] | export(mesh, nope)", "only option is normals");
+  expect_error("mesh[0] | export(mesh, 'normals')", "an option name");
+  expect_error("mesh[0] | as(Mesh, normals)", "only export takes a second argument");
 }
 
 } // namespace

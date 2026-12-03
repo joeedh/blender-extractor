@@ -32,6 +32,8 @@ Status parse_common(int argc,
         return Status::error(ErrorCode::Usage, "--depth needs a non-negative number");
       }
       opts.depth = int(v);
+    } else if (!strcmp(a, "--normals")) {
+      opts.all_normals = true;
     } else if (!strcmp(a, "--full")) {
       opts.full = true;
     } else if (!strcmp(a, "--query-file")) {

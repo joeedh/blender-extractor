@@ -31,7 +31,7 @@ const char *const USAGE =
     "          --depth N --max-items N --full --compact --query-file PATH|-\n"
     "  export  KIND FILE [NAME...]  export IDs in the normalized model\n"
     "          (docs/data-model.md); KIND is mesh, object, armature or material\n"
-    "          --max-items N --compact --buffer PATH (mesh only)\n"
+    "          --max-items N --compact --buffer PATH --normals (mesh only)\n"
     "  dna     FILE [STRUCT]        print the file's SDNA schema\n"
     "\n"
     "  --version                    print the version\n"

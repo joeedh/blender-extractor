@@ -57,6 +57,9 @@ file.exportMaterials(['Skin'])           // `blendex export material`, parsed
     type's component count: `Float32Array` for float types, `Int32Array`, `Int16Array`,
     `Int8Array`, or `Uint8Array` for `bool`, `color_byte` and `string`.
   - **With `buffers: false`** it is `JSON.parse` of the JSON export.
+- **`normals: 'all'`** (any mesh export) writes `corner_normals` for every mesh with faces,
+  as the CLI's `--normals` does. The default, `'custom'`, writes them only for meshes with
+  custom normals.
 - **`exportObjects(names)` and `exportArmatures(names)`** return the object and
   armature documents (`data-model-scene.md`), parsed. They have no buffer mode.
 - **`exportMaterials(names)`** returns the material document (`data-model-material.md`),

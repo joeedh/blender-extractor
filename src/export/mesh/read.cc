@@ -32,6 +32,11 @@ void store(Prim dst, uint8_t *out, double dv, int64_t iv, bool is_float)
     memcpy(out, &v, 4);
     break;
   }
+  case Prim::U32: {
+    const uint32_t v = is_float ? uint32_t(dv) : uint32_t(iv);
+    memcpy(out, &v, 4);
+    break;
+  }
   case Prim::I16: {
     const int16_t v = is_float ? int16_t(dv) : int16_t(iv);
     memcpy(out, &v, 2);

@@ -123,7 +123,13 @@ void begin_document(JsonWriter &w, const BlendFile &f, std::string_view file_lab
   w.field("file", file_label);
   char ver[32];
   const int v = f.header().version;
-  snprintf(ver, sizeof(ver), "%d.%d.%d", v / 100, v % 100, f.global().subversion);
+  const int sub = f.global().subversion;
+  /* Files from before 2.42 or so have no subversion (no FileGlobal). */
+  if (sub >= 0) {
+    snprintf(ver, sizeof(ver), "%d.%d.%d", v / 100, v % 100, sub);
+  } else {
+    snprintf(ver, sizeof(ver), "%d.%d", v / 100, v % 100);
+  }
   w.field("blender", std::string_view(ver));
 }
 

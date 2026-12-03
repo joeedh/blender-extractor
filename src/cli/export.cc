@@ -54,7 +54,7 @@ Status run_export(int argc, char **argv)
   if (args.size() < 2 || !exporter::parse_kind(args[0], kind)) {
     return Status::error(ErrorCode::Usage,
                          "usage: blendex export KIND FILE [NAME...] [--max-items N] "
-                         "[--compact] [--buffer PATH], where KIND is %s",
+                         "[--compact] [--buffer PATH] [--normals], where KIND is %s",
                          exporter::kind_list());
   }
   if (opts.buffer_path && kind != exporter::Kind::Mesh) {
@@ -81,6 +81,7 @@ Status run_export(int argc, char **argv)
   mesh::JsonOptions jopts;
   jopts.max_items = opts.max_items_set ? opts.max_items : -1;
   jopts.buffer = buffer_file ? &binary : nullptr;
+  jopts.all_normals = opts.all_normals;
 
   JsonWriter w(stdout, opts.pretty);
   Status st = exporter::write_document(

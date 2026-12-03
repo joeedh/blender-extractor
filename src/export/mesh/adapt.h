@@ -24,6 +24,7 @@ struct Ctx {
   Mesh &out;
   util::Vector<CdLayer, 16> layers; ///< all CustomData layers of the mesh
   bool legacy = false;              ///< topology came from MVert/MEdge/MPoly/MLoop
+  bool mface = false; ///< faces came from MFace (pre-2.63); UV and color names are set
   /** Face permutation from the face-order rule: new face i = old face face_order[i]. */
   util::Vector<int32_t, 16> face_order;
 
@@ -35,6 +36,9 @@ struct Ctx {
 
 /** Topology from MVert/MEdge/MPoly/MLoop layers. False if the mesh is not stored so. */
 bool adapt_legacy_topology(Ctx &c);
+/** Faces, corners and their layers from MFace and `fdata` (`tess`), for meshes written
+ * before 2.63 that have no MPoly. Runs after the legacy topology. */
+bool adapt_mface(Ctx &c, util::Vector<CdLayer, 16> &tess);
 /** Attributes packed into the legacy structs (positions, flags, crease, ...). */
 void adapt_legacy_attributes(Ctx &c);
 /** Topology from `.edge_verts`/`.corner_vert`/`.corner_edge` layers (4.x). */
@@ -50,6 +54,8 @@ void adapt_shape_keys(Ctx &c);
 /** Face maps (`CD_FACEMAP` and `Object.fmaps`, before 4.0.34) as bool face attributes.
  * Runs after the face permutation and the other renames. */
 void adapt_face_maps(Ctx &c);
+/** Multires grids from the first `MDISPS` and `GRID_PAINT_MASK` corner layers. */
+void adapt_multires(Ctx &c);
 /** Material slots, and the active and default UV maps and color attributes. */
 void adapt_metadata(Ctx &c);
 /** The UV map and color attribute name lists, from the final attributes. */

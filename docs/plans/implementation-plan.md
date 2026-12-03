@@ -693,6 +693,18 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
     (`tools/gen_shader_nodes.py`), the socket sync, and about 30 load-time rules run in
     Blender's order. Old changes that no corpus file needs get a `not_migrated` warning.
   - **Fix on the way:** `StructView::field` crashed on an invalid view.
+- **Milestone 10 (mesh extras): done, 2026-12-02.** The record is in
+  `docs/plans/m10-mesh-extras.md`; the model in `docs/data-model.md`.
+  - **MFace meshes** (before 2.63) convert as Blender 5.3 does. With them, the mesh
+    oracle matches all 109 little-endian pre-2.80 Blender test files (76 before).
+  - **`corner_normals`:** for meshes with custom normals, or for every mesh with
+    `--normals`. All 100 corpus files match Blender 5.3 with `--normals`.
+  - **`multires`:** grids, hidden flags and paint masks. The multires oracle matches in
+    all 26 files with MDisps (MultiresBugTests' Simple multires is expected to differ and
+    gets a `not_migrated` warning).
+  - **Fixes on the way:** big-endian files listed no IDs; `read_column` truncated `U32`
+    values in byte-swapped files; old files now get crease and bevel weights when their
+    `cd_flag` is unset.
 
 ## Decisions (user, 2026-12-02)
 

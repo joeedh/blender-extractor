@@ -22,6 +22,7 @@ enum class Tok : uint8_t {
   LParen,
   RParen,
   Colon,
+  Comma,
   Pipe,
   Star,
   Op, ///< a comparison operator

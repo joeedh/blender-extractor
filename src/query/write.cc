@@ -290,7 +290,8 @@ void write_item(const Evaluator &ev,
   case Item::Kind::Export: {
     mesh::JsonOptions jo;
     jo.max_items = opts.full ? -1 : opts.max_items;
-    exporter::write_one(w, f, exporter::Kind(it.i), it.index, jo);
+    jo.all_normals = (it.i & k_export_normals) != 0;
+    exporter::write_one(w, f, exporter::Kind(it.i & ~k_export_normals), it.index, jo);
     return;
   }
   }

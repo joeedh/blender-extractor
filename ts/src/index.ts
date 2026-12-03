@@ -65,6 +65,9 @@ export interface ExportOptions {
   maxItems?: number
   /** Buffer mode, meshes only: bulk arrays go to `binary` instead of into the JSON. */
   buffers?: boolean
+  /** Meshes only: which meshes get `corner_normals`. 'custom' (the default) gives them for
+   * meshes with custom normals, 'all' for every mesh with faces. */
+  normals?: 'custom' | 'all'
 }
 
 /** A bulk array of the export model. In a parsed buffer-mode export, `data` is a flat
@@ -371,7 +374,8 @@ export class BlendFile {
         names.join('\0'),
         opts.maxItems ?? -1,
         opts.pretty ?? true,
-        opts.buffers ?? false
+        opts.buffers ?? false,
+        opts.normals === 'all'
       )
     )
   }

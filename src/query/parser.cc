@@ -373,6 +373,14 @@ private:
       }
       f.arg = next().s;
       f.has_arg = true;
+      if (peek().kind == Tok::Comma) {
+        next();
+        if (peek().kind != Tok::Ident) {
+          return unexpected("an option name");
+        }
+        f.arg2 = next().s;
+        f.has_arg2 = true;
+      }
       if (Status st = expect(Tok::RParen, "')'"); !st.is_ok()) {
         return st;
       }

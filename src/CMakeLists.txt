@@ -63,13 +63,16 @@ add_library(bx_core STATIC
   export/mesh/adapt_generic.cc
   export/mesh/adapt_legacy.cc
   export/mesh/adapt_face_maps.cc
+  export/mesh/adapt_mface.cc
   export/mesh/adapt_metadata.cc
+  export/mesh/adapt_multires.cc
   export/mesh/adapt_storage.cc
   export/mesh/build.cc
   export/mesh/build.h
   export/mesh/document.cc
   export/mesh/document.h
   export/mesh/model.cc
+  export/mesh/normals.cc
   export/mesh/model.h
   export/mesh/model_json.cc
   export/mesh/model_json.h

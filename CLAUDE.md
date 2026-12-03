@@ -44,22 +44,29 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - The implementation plan is `docs/plans/implementation-plan.md`. It records verified facts
   about the `.blend` format, litestl's limits and the corpus, and it lists the milestones.
   Read it before writing code.
-- Milestones 1 to 9 are done: scaffold, container layer, views and output, query, mesh
+- Milestones 1 to 10 are done: scaffold, container layer, views and output, query, mesh
   export (the MVP), coverage (shape key settings, face maps), the wasm/TypeScript API,
-  object and armature export, and material export.
+  object and armature export, material export, and mesh extras (MFace meshes, corner
+  normals, multires grids).
   - `blendex info`, `dna`, `query` and `export mesh|object|armature|material` work. The
     query language is described in `docs/query.md`; the export model in
     `docs/data-model.md` (meshes), `docs/data-model-scene.md` (objects, collections,
     scenes, armatures) and `docs/data-model-material.md` (materials, shader node
     groups); the TypeScript API in `docs/typescript.md`. Design records are in
     `docs/plans/m4-query.md`, `docs/plans/m5-mesh-export.md`, `docs/plans/m6-coverage.md`,
-    `docs/plans/m7-wasm.md`, `docs/plans/m8-objects-armatures.md` and
-    `docs/plans/m9-materials.md`.
-  - Next: milestone 10 (mesh extras: MFace, custom normals, MDisps), 11 (optional:
-    following linked libraries).
+    `docs/plans/m7-wasm.md`, `docs/plans/m8-objects-armatures.md`,
+    `docs/plans/m9-materials.md` and `docs/plans/m10-mesh-extras.md`.
+  - Next: milestone 11 (optional: following linked libraries).
   - **Mesh oracle:** `python tests/oracle/run.py` checks `export mesh` against Blender 5.3
     (installed at `C:/Program Files/Blender Foundation/Blender 5.3`). It runs the 10 MVP
     files by default; pass file names or `--list FILE` for others. Not part of ctest.
+    - `--normals` compares `corner_normals` for every mesh, not only custom-normal ones.
+    - `--old` adds Blender's little-endian pre-2.80 test files (`tests/oracle/old_files.txt`,
+      relative to `$BLENDER_TESTS`, default `C:/dev/blender/main/tests/files`). They are
+      the only MFace meshes available.
+  - **Multires oracle:** `python tests/oracle/multires/run.py [--list FILE|FILE...]` has
+    Blender save each multires mesh's grids to a `.btx` file and compares them with
+    `export mesh`.
   - **Face-map oracle:** `python tests/oracle/face_maps/run.py` patches copies of corpus
     files to add face maps (no corpus file has any) and runs the mesh oracle on them.
   - **Scene oracle:** `python tests/oracle/scene/run.py [--coverage|--all]` checks
@@ -151,9 +158,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   - `src/export/mesh/`: mesh export.
     - `model.*`, `model_json.*`: the normalized model and its JSON.
     - `read.*`: struct-member columns and CustomData layer lists.
-    - `adapt_*.cc`: one source adapter per storage shape (legacy structs, generic
-      layers, 5.x attribute storage, deform and shape keys, metadata), run in order by
-      `build.cc`.
+    - `adapt_*.cc`: one source adapter per storage shape (legacy structs, MFace faces
+      from before 2.63, generic layers, 5.x attribute storage, multires grids, deform and
+      shape keys, metadata), run in order by `build.cc`.
+    - `normals.*`: `corner_normals` as Blender 5.3 computes them (face, vertex or fan
+      normals, and custom-normal decoding). It runs last, on the finished model.
     - `rules/`: the changes in meaning that the schema does not show. Each is checked
       against the oracle.
   - `src/cli/`: one file per subcommand. The documents themselves are written in

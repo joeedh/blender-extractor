@@ -83,6 +83,10 @@ static RawBHead read_bhead(const EndianReader &r, size_t off, BHeadKind kind)
   for (size_t i = 0; i < code.size(); i++) {
     h.code.c[i] = char(code[i]);
   }
+  /* Big-endian Blender stored two-character ID codes as an int, so they read `\0\0OB`. */
+  if (h.code.c[0] == 0 && h.code.c[1] == 0 && h.code.c[2] != 0 && h.code.c[3] != 0) {
+    h.code = BlockCode::id(h.code.c[2], h.code.c[3]);
+  }
   switch (kind) {
   case BHeadKind::BHead4:
     h.length = r.i32(off + 4);

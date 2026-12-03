@@ -53,7 +53,8 @@ void write_one(JsonWriter &w,
 {
   switch (kind) {
   case Kind::Mesh:
-    mesh::write_mesh_json(w, mesh::export_mesh(f, block), mesh_opts);
+    mesh::write_mesh_json(
+        w, mesh::export_mesh(f, block, mesh_opts.all_normals), mesh_opts);
     return;
   case Kind::Object: {
     object::Builder builder(f);

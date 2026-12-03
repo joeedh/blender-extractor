@@ -109,6 +109,17 @@ struct Unsupported {
   int64_t count = 0;
 };
 
+/** Multires displacement grids, one per corner (`MDisps`, `GridPaintMask`). */
+struct Multires {
+  int64_t grid_size = 0;    ///< grid side; each corner has grid_size² elements
+  ByteBuffer displacements; ///< float3 * corners * grid_size², corner by corner
+  bool has_hidden = false;  ///< some corner stores a hidden bitmap
+  ByteBuffer hidden;        ///< bool, same layout as `displacements`
+  bool has_mask = false;    ///< a `GridPaintMask` layer exists
+  int64_t mask_grid_size = 0;
+  ByteBuffer mask; ///< float * corners * mask_grid_size²
+};
+
 struct Warning {
   util::string code;
   util::string message;
@@ -151,6 +162,13 @@ struct Mesh {
   bool key_relative = true; ///< `Key.type` bit 0
   float key_eval_time = 0;  ///< `Key.ctime`
   util::Vector<ShapeKey, 2> shape_keys;
+
+  bool has_multires = false;
+  Multires multires;
+
+  /** Blender's `Mesh.corner_normals`, when computed (`normals.h`). */
+  bool has_corner_normals = false;
+  ByteBuffer corner_normals; ///< float3 * corners
 
   util::Vector<util::string, 4> materials; ///< empty string with material_null set = null
   util::Vector<uint8_t, 4> material_null;

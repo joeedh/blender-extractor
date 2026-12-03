@@ -32,6 +32,8 @@ const char *tok_name(Tok t)
     return "')'";
   case Tok::Colon:
     return "':'";
+  case Tok::Comma:
+    return "','";
   case Tok::Pipe:
     return "'|'";
   case Tok::Star:
@@ -218,6 +220,9 @@ Status tokenize(std::string_view text, Query &q, util::Vector<Token, 32> &out)
         break;
       case ':':
         t.kind = Tok::Colon;
+        break;
+      case ',':
+        t.kind = Tok::Comma;
         break;
       case '|':
         t.kind = Tok::Pipe;

@@ -43,6 +43,9 @@ Status Evaluator::functions(Stream &io)
   for (const Func &fn : q_.funcs) {
     const std::string_view name = q_.str(fn.name);
     ItemList out;
+    if (fn.has_arg2 && name != "export") {
+      return error(fn.col, "only export takes a second argument");
+    }
 
     if (name == "count") {
       out.append(make_int(int64_t(io.items.size())));
@@ -182,6 +185,15 @@ Status Evaluator::functions(Stream &io)
                      "export needs a type: export(mesh), export(object), "
                      "export(armature) or export(material)");
       }
+      bool normals = false;
+      if (fn.has_arg2) {
+        normals = q_.str(fn.arg2) == "normals" && kind == exporter::Kind::Mesh;
+        if (!normals) {
+          return error(
+              fn.col,
+              "export's only option is normals, for meshes: export(mesh, normals)");
+        }
+      }
       const exporter::IdKind &idk = exporter::id_kind(kind);
       for (const Item &it : io.items) {
         const int32_t b = it.kind == Item::Kind::Struct ? it.s.owner() : -1;
@@ -204,7 +216,7 @@ Status Evaluator::functions(Stream &io)
         Item r;
         r.kind = Item::Kind::Export;
         r.index = b;
-        r.i = int64_t(kind);
+        r.i = int64_t(kind) | (normals ? k_export_normals : 0);
         out.append(r);
       }
     } else {

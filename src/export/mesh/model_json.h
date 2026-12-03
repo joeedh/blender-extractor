@@ -14,6 +14,9 @@ struct JsonOptions {
   /** Buffer mode: bulk arrays go to this binary stream, and the JSON refers to them by
    * offset (docs/output-format.md). Null writes them as JSON. */
   BinaryOut *buffer = nullptr;
+  /** Build option: `corner_normals` for every mesh, not only those with custom normals.
+   */
+  bool all_normals = false;
 };
 
 void write_mesh_json(JsonWriter &w, const Mesh &m, const JsonOptions &opts);

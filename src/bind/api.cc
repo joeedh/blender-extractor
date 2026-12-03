@@ -205,7 +205,8 @@ bool Blend::exportData(uint32_t out,
                        const util::string &names,
                        int32_t maxItems,
                        bool pretty,
-                       bool buffers)
+                       bool buffers,
+                       bool allNormals)
 {
   g_last_error = util::string();
   bx::exporter::Kind k;
@@ -215,6 +216,11 @@ bool Blend::exportData(uint32_t out,
                                     kind.c_str(),
                                     bx::exporter::kind_list()),
                   ForeignSink(out));
+  }
+  if (allNormals && k != bx::exporter::Kind::Mesh) {
+    return finish(
+        bx::Status::error(bx::ErrorCode::Usage, "normals apply to mesh exports only"),
+        ForeignSink(out));
   }
   if (buffers && k != bx::exporter::Kind::Mesh) {
     return finish(
@@ -233,6 +239,7 @@ bool Blend::exportData(uint32_t out,
   bx::mesh::JsonOptions jopts;
   jopts.max_items = maxItems;
   jopts.buffer = buffers ? &binary : nullptr;
+  jopts.all_normals = allNormals;
   bx::Status st;
   {
     bx::JsonWriter w(&sink, pretty);
@@ -257,7 +264,9 @@ const types::Struct<Blend> *Blend::defineBindings()
   BIND_STRUCT_METHOD(
       st, query, MARGS("out", "expr", "depth", "maxItems", "full", "pretty"));
   BIND_STRUCT_METHOD(
-      st, exportData, MARGS("out", "kind", "names", "maxItems", "pretty", "buffers"));
+      st,
+      exportData,
+      MARGS("out", "kind", "names", "maxItems", "pretty", "buffers", "allNormals"));
   return st;
 }
 

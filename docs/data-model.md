@@ -12,7 +12,7 @@ those of `output-format.md`.
 ## `blendex export mesh`
 
 ```
-blendex export mesh FILE [NAME...] [--max-items N] [--compact] [--buffer PATH]
+blendex export mesh FILE [NAME...] [--max-items N] [--compact] [--buffer PATH] [--normals]
 ```
 
 - **Which meshes:** without names, it exports every mesh stored in FILE with its own
@@ -21,9 +21,11 @@ blendex export mesh FILE [NAME...] [--max-items N] [--compact] [--buffer PATH]
   bulk array to N values, for a quick look.
 - **In a query:** `| export(mesh)` writes the same model for each mesh value, for example
   `object[type == 1].data | export(mesh)`. Here arrays are elided per `--max-items`
-  unless `--full` is given.
+  unless `--full` is given. `export(mesh, normals)` is the query's `--normals`.
 - **Buffer mode:** with `--buffer PATH`, bulk arrays go to PATH as binary, and the JSON
   refers to them by offset (`output-format.md`, "Buffer mode").
+- **`--normals`:** writes `corner_normals` for every mesh with faces, not only for meshes
+  with custom normals.
 
 The output looks like this:
 
@@ -57,6 +59,8 @@ Mesh {
   color_attributes: { names, active, default }
   vertex_groups:    { names, active, weights }
   shape_keys: { relative, eval_time, keys: [ ShapeKey ] } | null
+  multires:   Multires | null
+  corner_normals: float3[corners] | null
   materials:  [ name | null ]
   unsupported: [ Unsupported ]
   warnings:    [ { code, message } ]
@@ -207,6 +211,33 @@ Blender 5.3 turns them into bool face attributes:
 - **Custom normals** (`custom_normal`) are exported as stored, two int16 per corner in
   Blender's corner-space encoding. They carry `"encoding": "loop_space_int16x2"`.
 
+#### Faces stored as MFace (files before 2.63)
+
+Before 2.63 a mesh stored its faces as `MFace` triangles and quads, with UVs, colors and
+multires grids per face. Blender 5.3 converts such a mesh when it loads the file, and
+blendex exports the result:
+
+- **Faces:** one per MFace, in order, with corners `v1, v2, v3` and `v4` when `v4` is not
+  0. Each corner's edge is the stored edge joining its vertex to the next one (the first
+  such edge, if there are several). A corner with no such edge gets edge 0 and an
+  `mface_edge` warning (Blender 5.3 crashes on these meshes).
+- **`material_index`** (from `mat_nr`) and **`sharp_face`** (faces not marked smooth) are
+  always present, even when every value is 0 or false.
+- **UV maps** (`MTFace`) become float2 corner attributes of the same name, and **colors**
+  (`MCol`) byte color corner attributes, with alpha as stored. No UV map is active or
+  render, and no color is active or default, as in Blender 5.3.
+- **Face multires grids** are split into one grid per corner (see Multires).
+- **Dropped:** face select and hide flags, and every other face layer. Corner and face
+  layers the file had next to the MFaces are discarded too.
+
+#### Versions before 2.66
+
+- **Before 2.65.9,** crease and bevel weight layers exist only when some element has a
+  nonzero value; the file's `cd_flag` is not trusted.
+- **Before 2.50.7,** the reference shape key's points replace the vertex positions (shape
+  keys were applied to the mesh itself then).
+- **2.50.2 to 2.50.8:** face multires grids are dropped.
+
 ### UV maps and color attributes
 
 - **`uv_maps.names`:** the visible float2 corner attributes, in order.
@@ -223,6 +254,8 @@ Blender 5.3 turns them into bool face attributes:
     1. an explicit active or render flag on a point layer, then on a corner layer;
     2. the active or render index of float colors on points, then byte colors on points;
     3. the same two on corners.
+  - **MFace meshes (before 2.63)** have none: no UV map is active or render, and no
+    color is active or default.
 
 ### Vertex groups
 
@@ -262,6 +295,50 @@ ShapeKey { name, relative_to, value, slider_min, slider_max, frame, mute, interp
 - **`positions`:** float3 per point. A key stored with fewer points than the mesh is padded
   with zeros and adds a `shape_key_size` warning.
 
+### Corner normals
+
+- **`corner_normals`:** the normal of each corner, as Blender 5.3's `Mesh.corner_normals`
+  gives it. Present for meshes with custom normals, or for every mesh with faces when
+  asked for (`--normals`). Otherwise `null`.
+- **How Blender picks them** (the mesh's normals domain):
+  - float3 custom normals (5.x) are used as they are, gathered to corners;
+  - with int16x2 custom normals, each corner's normal is decoded from its smooth fan;
+  - otherwise, all faces flat or all edges sharp: the face normals;
+  - no flat faces and no sharp edges: the vertex normals (face normals weighted by the
+    corner angles);
+  - otherwise each smooth fan's normal.
+- **Smooth fans** are the corners around a vertex joined by smooth edges: edges that are
+  not marked sharp, not used by a flat face, used by exactly two faces, and with both
+  faces wound the same way.
+- **Zero normals:** a fan with custom normals whose frame cannot be built (a needle-like
+  vertex) gets `(0, 0, 0)`, as in Blender.
+- **Precision:** within 1e-5 of Blender's per component, and in practice within about
+  3e-8.
+
+### Multires
+
+```
+Multires {
+  grid_size
+  displacements: float3[corners × grid_size²]
+  hidden: bool[corners × grid_size²] | null
+  mask: { grid_size, data: float[corners × grid_size²] } | null
+}
+```
+
+- **`displacements`:** one grid per corner, in corner order, each row-major. They are the
+  stored displacements, relative to the subdivided surface; blendex does not subdivide.
+- **`grid_size`:** from the first corner with data. A corner whose grid has another size
+  (or none) gets zeros and a `multires_grid` warning.
+- **`hidden`:** hidden grid points, or `null` when no corner has any.
+- **`mask`:** the sculpt paint mask grids, with their own `grid_size`.
+- **Not exported:**
+  - grids saved to an external file, with a `multires_external` warning (the layer stays
+    in `unsupported`);
+  - **files before 2.92.1 with Simple multires:** Blender recomputes these grids for
+    Catmull-Clark subdivision on load, which blendex cannot do. It exports them as
+    stored, with a `not_migrated` warning.
+
 ### Materials
 
 - **`materials`:** the mesh's material slots, as names. An empty slot is `null`.
@@ -273,11 +350,11 @@ Unsupported { source, type, struct?, name?, domain?, count }
 ```
 
 - **Never dropped silently:** data that blendex does not export is listed here.
-  - multires displacement (`MDISPS`, `GRID_PAINT_MASK`)
   - a second layer of a special kind (two paint masks, say), which Blender ignores
   - layer types the file's Blender version does not explain (`CD_52` from non-mainline
     builds)
-  - tessellated faces (`MFace`) in files that have them
+  - tessellated face layers (`MFace` and its `fdata` layers) left next to real faces, in
+    files from 2.63 to 2.79. Blender ignores them.
 - **Empty layers are not listed:** a layer with no data on an empty domain (a UV map on a
   mesh without faces) holds nothing, so it is not reported.
 
@@ -295,6 +372,11 @@ Unsupported { source, type, struct?, name?, domain?, count }
 | `shape_key_size` | a shape key has the wrong number of points |
 | `face_maps` | face maps could not be converted, or Blender hides them |
 | `stale_layer` | a 5.1+ file has a generic layer outside attribute storage, which Blender ignores |
+| `mface_edge` | an MFace corner has no matching edge; it uses edge 0 |
+| `multires_grid` | some multires grids have another size; they are zero |
+| `multires_data` | some multires displacement data is missing or short |
+| `multires_external` | the multires grids are in an external file |
+| `not_migrated` | Blender changes this data on load in a way blendex cannot reproduce |
 | `bad_count` | an element count is larger than the file could hold, so the file is corrupt; the mesh is exported empty |
 
 ## Checking against Blender
@@ -312,10 +394,18 @@ Unsupported { source, type, struct?, name?, domain?, count }
   `build/oracle/face_maps/`, never into the repo.
 - `run.py` runs both over the 10 MVP files, or over the files named on its command line
   or listed in a file passed with `--list`.
+  - `--normals` exports `corner_normals` for every mesh, which checks the normals code on
+    meshes without custom normals too. They are compared within 1e-5.
+  - `--old` adds Blender's own little-endian test files from before 2.80
+    (`tests/oracle/old_files.txt`, in `$BLENDER_TESTS`), which cover MFace meshes.
+- `tests/oracle/multires/run.py` has Blender save each multires mesh's grids
+  (`multires_external_save`) and compares them with `displacements`, bit for bit.
 
 ```
 python tests/oracle/run.py
 python tests/oracle/run.py "Nami Test.blend" Jeff.blend
+python tests/oracle/run.py --old --normals
+python tests/oracle/multires/run.py
 ```
 
 Its outputs go to `build/oracle/`, which is never committed, because they are derived

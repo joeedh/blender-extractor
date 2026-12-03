@@ -18,7 +18,7 @@ Status write_export(JsonWriter &w,
   w.key("meshes");
   w.begin_array();
   for (int32_t b : chosen) {
-    const Mesh m = export_mesh(f, b);
+    const Mesh m = export_mesh(f, b, opts.all_normals);
     write_mesh_json(w, m, opts);
   }
   w.end_array();

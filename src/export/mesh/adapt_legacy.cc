@@ -50,6 +50,39 @@ void flag_attr(Ctx &c,
   }
 }
 
+bool any_nonzero(Ctx &c, const Column &col)
+{
+  for (int64_t i = 0; col.ok && i < col.count; i++) {
+    if (column_int(c.f, col, i) != 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** `Mesh.cd_flag`, or for old files the bits Blender sets from the data on load. */
+int effective_cd_flag(Ctx &c)
+{
+  int flag = int(get_int(c.me, "cd_flag", 0));
+  if (flag != 0 || !rules::cd_flag_from_data(c.version, c.subversion)) {
+    return flag;
+  }
+  if (CdLayer *verts = c.find_layer_claimed("MVERT", Domain::Point)) {
+    if (any_nonzero(c, member_column(c.f, verts->data, "bweight"))) {
+      flag |= k_cdflag_vert_bweight;
+    }
+  }
+  if (CdLayer *edges = c.find_layer_claimed("MEDGE", Domain::Edge)) {
+    if (any_nonzero(c, member_column(c.f, edges->data, "bweight"))) {
+      flag |= k_cdflag_edge_bweight;
+    }
+    if (any_nonzero(c, member_column(c.f, edges->data, "crease"))) {
+      flag |= k_cdflag_edge_crease;
+    }
+  }
+  return flag;
+}
+
 /** A `char` weight stored as 0..255, exported as a float in 0..1. */
 void byte_weight_attr(
     Ctx &c, const Column &col, const char *name, Domain d, const char *source)
@@ -154,7 +187,7 @@ bool adapt_legacy_topology(Ctx &c)
 void adapt_legacy_attributes(Ctx &c)
 {
   Mesh &m = c.out;
-  const int cd_flag = int(get_int(c.me, "cd_flag", 0));
+  const int cd_flag = effective_cd_flag(c);
 
   if (CdLayer *verts = c.find_layer_claimed("MVERT", Domain::Point)) {
     const Target &t = verts->data;

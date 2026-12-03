@@ -70,6 +70,27 @@ def same_values(model_type, ours, theirs):
     return None
 
 
+# Corner normals are computed, not stored, so float32 rounding (and the order of sums)
+# can differ in the last bits. This is the largest per-component difference allowed.
+NORMAL_TOLERANCE = 1e-5
+
+
+def compare_normals(ours, theirs):
+    a, b = flatten(ours), flatten(theirs)
+    if len(a) != len(b):
+        return f"length {len(a)} vs {len(b)}", 0.0
+    worst, at, bad = 0.0, 0, 0
+    for i, (x, y) in enumerate(zip(a, b)):
+        y = struct.unpack("<f", struct.pack("<I", y))[0] if isinstance(theirs, dict) else y
+        d = abs(float(x) - float(y))
+        if d > worst:
+            worst, at = d, i
+        bad += d > NORMAL_TOLERANCE
+    if bad:
+        return f"{bad} components differ by more than {NORMAL_TOLERANCE}, worst {worst:.3g} at {at}", worst
+    return None, worst
+
+
 def compare_mesh(ours, theirs, problems, notes):
     name = ours["name"]
 
@@ -111,6 +132,16 @@ def compare_mesh(ours, theirs, problems, notes):
         diff = same_values(key[2], mine[key], oracle[key])
         if diff:
             bad(f"attribute {key}: {diff}")
+
+    if ours.get("corner_normals") is not None:
+        if theirs.get("corner_normals") is None:
+            bad("corner_normals written, but Blender has none")
+        else:
+            diff, worst = compare_normals(unwrap(ours["corner_normals"]), theirs["corner_normals"])
+            if diff:
+                bad(f"corner_normals: {diff}")
+            elif worst > 0:
+                notes.append(f"{name}: corner_normals within {worst:.3g}")
 
     for k in ("uv_maps", "color_attributes"):
         if ours[k] != theirs[k]:
@@ -180,4 +211,5 @@ def main():
     sys.exit(1 if problems else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

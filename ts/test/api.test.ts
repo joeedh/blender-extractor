@@ -135,6 +135,10 @@ describe('without the corpus', () => {
       (e: unknown) => e instanceof BlendexError && e.code === 'usage'
     )
     assert.throws(
+      () => f.exportText([], {kind: 'object', normals: 'all'}),
+      (e: unknown) => e instanceof BlendexError && e.code === 'usage' && /normals/.test(e.message)
+    )
+    assert.throws(
       () => f.exportText([], {kind: 'scene' as any}),
       (e: unknown) => e instanceof BlendexError && e.code === 'usage' && /scene/.test(e.message)
     )
@@ -269,6 +273,11 @@ describe('with the corpus: the same output as blendex.exe', () => {
       for (const kind of ['object', 'armature', 'material'] as const) {
         same(f.exportText([], {kind, pretty: false}), cli(['export', kind, path!, '--compact']), `export ${kind}`)
       }
+      same(
+        f.exportText([], {pretty: false, normals: 'all'}),
+        cli(['export', 'mesh', path!, '--compact', '--normals']),
+        'export mesh --normals'
+      )
 
       const dir = mkdtempSync(join(tmpdir(), 'blendex-test-'))
       try {

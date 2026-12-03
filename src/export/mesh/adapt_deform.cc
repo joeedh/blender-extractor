@@ -1,6 +1,7 @@
 /** \file Vertex group weights (MDeformVert) and names, and shape keys (Key/KeyBlock). */
 
 #include "export/mesh/adapt.h"
+#include "export/mesh/rules/rules.h"
 #include "format/aliases.h"
 
 namespace bx::mesh {
@@ -122,6 +123,30 @@ void adapt_deform(Ctx &c)
   }
 }
 
+namespace {
+
+/** Reads up to `count` float3 points of a KeyBlock's data into `out`; returns how many.
+ */
+int64_t read_key_points(Ctx &c, const StructView &b, int64_t count, void *out)
+{
+  const int64_t totelem = get_int(b, "totelem", 0);
+  const Target data = get_ptr(b, "data");
+  if (!data.found()) {
+    return 0;
+  }
+  Column col;
+  col.base = data.offset;
+  col.prim = Prim::F32;
+  col.comps = 3;
+  col.stride = 12;
+  col.count = c.f.blocks()[data.block].length / 12;
+  col.count = col.count < totelem ? col.count : totelem;
+  col.ok = true;
+  return read_column(c.f, col, Prim::F32, count, out);
+}
+
+} // namespace
+
 void adapt_shape_keys(Ctx &c)
 {
   Mesh &m = c.out;
@@ -134,6 +159,13 @@ void adapt_shape_keys(Ctx &c)
   m.key_relative = (get_int(k, "type", 1) & 1) != 0;
   if (std::optional<FieldView> t = k.field("ctime")) {
     m.key_eval_time = float(t->as_double());
+  }
+  if (rules::positions_from_refkey(c.version, c.subversion)) {
+    const Target ref = get_ptr(k, "refkey");
+    Attribute *pos = m.find("position", Domain::Point);
+    if (pos && ref.shape == Target::Shape::Structs) {
+      read_key_points(c, target_struct(c.f, ref, 0), m.points, pos->data.data());
+    }
   }
   std::optional<FieldView> lb = k.field("block");
   if (!lb || lb->kind() != MemberKind::Struct) {
@@ -170,18 +202,8 @@ void adapt_shape_keys(Ctx &c)
     sk.count = m.points;
     sk.positions = ByteBuffer(size_t(m.points) * 12);
     memset(sk.positions.data(), 0, sk.positions.size());
-    const int64_t totelem = get_int(b, "totelem", 0);
-    Target data = get_ptr(b, "data");
-    if (data.found()) {
-      Column col;
-      col.base = data.offset;
-      col.prim = Prim::F32;
-      col.comps = 3;
-      col.stride = 12;
-      col.count = c.f.blocks()[data.block].length / 12;
-      col.count = col.count < totelem ? col.count : totelem;
-      col.ok = true;
-      const int64_t got = read_column(c.f, col, Prim::F32, m.points, sk.positions.data());
+    if (get_ptr(b, "data").found()) {
+      const int64_t got = read_key_points(c, b, m.points, sk.positions.data());
       if (got < m.points) {
         m.warn("shape_key_size",
                "shape key '%s' has %lld of %lld points",

@@ -32,6 +32,20 @@ void legacy_face_order(const int32_t *loopstart,
                        int32_t *offsets,
                        Mesh &m);
 
+/** True for files written before 2.50 (subversion 7), when shape keys were applied to the
+ * mesh itself. Blender then copies the reference key's points into the positions. */
+inline bool positions_from_refkey(int version, int subversion)
+{
+  return version < 250 || (version == 250 && subversion < 7);
+}
+
+/** True for files from 2.50.2 to 2.50.8, whose face MDisps Blender frees on load (the
+ * multires format changed then). */
+inline bool face_mdisps_dropped(int version, int subversion)
+{
+  return version == 250 && subversion > 1 && subversion < 9;
+}
+
 /** True for files whose face sets may be negative: before 3.4.1 a negative face set meant
  * "hidden". Blender 5.3 only takes the absolute value; hide flags are not touched. */
 inline bool face_sets_signed(int version, int subversion)
@@ -52,6 +66,14 @@ void rename_duplicates(Mesh &m);
  * `uv_seam.001`, `uv_seam.002`, ... is used.
  */
 void rename_uv_seam(Mesh &m);
+
+/** True for files whose `Mesh.cd_flag` may be unset (before 2.65, subversion 9). Blender
+ * then sets its vertex bevel weight, edge bevel weight and edge crease bits from whether
+ * any element has a nonzero value. */
+inline bool cd_flag_from_data(int version, int subversion)
+{
+  return version < 265 || (version == 265 && subversion < 9);
+}
 
 /** True for files written before UV selection became one shared set of attributes
  * (5.0, subversion 105). */

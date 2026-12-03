@@ -161,6 +161,10 @@ def dump_mesh(me, objects):
                 }
             )
     out["shape_keys"] = keys
+    normals = None
+    if len(me.polygons):
+        normals = grouped(read(me.corner_normals, "vector", len(me.loops), 3, np.float32), 3)
+    out["corner_normals"] = normals
     out["materials"] = [m.name if m else None for m in me.materials]
     return out
 

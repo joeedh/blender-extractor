@@ -111,6 +111,9 @@ void adapt_metadata(Ctx &c)
   Mesh &m = c.out;
   materials(c);
 
+  if (c.mface) {
+    return; /* the MFace adapter chose the UV map and color from the face layers */
+  }
   /* UV maps: named in 5.x, else the active indices of the UV layers. */
   std::string_view active = get_str(c.me, "active_uv_map_attribute");
   std::string_view render = get_str(c.me, "default_uv_map_attribute");

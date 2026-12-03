@@ -2,6 +2,7 @@
 
 #include "export/document.h"
 #include "export/mesh/adapt.h"
+#include "export/mesh/normals.h"
 #include "export/mesh/rules/rules.h"
 
 #include <cstring>
@@ -62,7 +63,7 @@ bool is_exportable_mesh(const BlendFile &f, int32_t block)
   return exporter::is_exportable(f, block, MESH_KIND);
 }
 
-Mesh export_mesh(const BlendFile &f, int32_t block)
+Mesh export_mesh(const BlendFile &f, int32_t block, bool all_normals)
 {
   Mesh m;
   m.block = block;
@@ -109,10 +110,15 @@ Mesh export_mesh(const BlendFile &f, int32_t block)
   } else if (!topology) {
     m.warn("no_topology", "no supported topology storage was found");
   }
+  /* MFace tessellation data: faces for meshes written before 2.63, else ignored. */
+  util::Vector<CdLayer, 16> tess;
+  collect_layers(f, c.me, "fdata", Domain::Face, tess);
   if (c.legacy) {
+    adapt_mface(c, tess);
     adapt_legacy_attributes(c);
   }
   adapt_generic_layers(c);
+  adapt_multires(c);
   adapt_deform(c);
   adapt_shape_keys(c);
   adapt_metadata(c);
@@ -126,13 +132,10 @@ Mesh export_mesh(const BlendFile &f, int32_t block)
   }
   adapt_face_maps(c);
 
-  /* MFace tessellation data is only meaningful when no polygons exist (pre-2.63 files).
-   */
-  util::Vector<CdLayer, 16> tess;
-  collect_layers(f, c.me, "fdata", Domain::Face, tess);
+  /* Tessellation left over next to real faces holds nothing Blender keeps. */
   const int64_t totface = get_int(c.me, "totface", 0);
   for (CdLayer &l : tess) {
-    if (totface > 0) {
+    if (totface > 0 && !l.claimed) {
       add_unsupported(m, l);
       m.unsupported[m.unsupported.size() - 1].has_domain = false;
     }
@@ -146,6 +149,9 @@ Mesh export_mesh(const BlendFile &f, int32_t block)
   }
   rules::rename_duplicates(m);
   collect_names(m);
+  if (all_normals || has_custom_normals(m)) {
+    compute_corner_normals(m);
+  }
   return m;
 }
 

@@ -28,11 +28,14 @@ struct CommonOptions {
   const char *query_file = nullptr;
   /** Buffer mode's binary output (export). */
   const char *buffer_path = nullptr;
+  /** Corner normals for every mesh, not only those with custom normals (export). */
+  bool all_normals = false;
 };
 
 /**
  * Splits `args` into positional arguments and the common options (`--compact`,
- * `--max-items N`, `--depth N`, `--full`, `--query-file PATH`, `--buffer PATH`). Unknown
+ * `--max-items N`, `--depth N`, `--full`, `--query-file PATH`, `--buffer PATH`,
+ * `--normals`). Unknown
  * `--` options are an error.
  */
 Status parse_common(int argc,

@@ -88,6 +88,8 @@ struct Func {
   StrRef name;
   StrRef arg;
   bool has_arg = false;
+  StrRef arg2; ///< an option after a comma: `export(mesh, normals)`
+  bool has_arg2 = false;
   int col = 0;
 };
 

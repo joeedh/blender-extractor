@@ -50,6 +50,7 @@ path      := member ('[' INT ']')? ('.' member ('[' INT ']')?)*
 cmp       := '==' | '!=' | '<' | '<=' | '>' | '>=' | '~' | 'contains'
 literal   := INT | 0xHEX | FLOAT | STRING | 'true' | 'false' | 'null'
 func      := count | first | len | keys | values | schema | raw | as(StructName)
+           | export(KIND) | export(mesh, normals)
 ```
 
 - `and`, `or`, `not`, `lib` and the function names are only keywords where the grammar
@@ -150,6 +151,7 @@ stream.
 | `raw` | for each value: `{offset, size, block, hex}`, the bytes as stored (hex elided past 4 × `--max-items` bytes) |
 | `as(Struct)` | for each value: the same bytes read as `Struct`. A raw pointer target becomes an array of them |
 | `export(mesh)` | for each mesh ID: the mesh in the normalized model of `data-model.md` (`object[type == 1].data \| export(mesh)`) |
+| `export(mesh, normals)` | the same, with `corner_normals` for every mesh with faces, not only those with custom normals |
 | `export(object)`, `export(armature)` | for each object or armature ID: the model of `data-model-scene.md` (`object[type == 25] \| export(object)`) |
 | `export(material)` | for each material ID: the Material of `data-model-material.md`, without the node groups it uses (`material["Skin"] \| export(material)`) |
 

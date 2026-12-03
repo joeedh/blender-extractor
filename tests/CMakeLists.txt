@@ -34,6 +34,7 @@ bx_test(test_transform)
 bx_test(test_export_mesh)
 bx_test(test_export_object)
 bx_test(test_export_material)
+bx_test(test_export_mesh_extras)
 bx_test(test_corpus_export)
 set_tests_properties(test_corpus_export PROPERTIES LABELS corpus)
 
