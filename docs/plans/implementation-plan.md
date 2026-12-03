@@ -547,7 +547,8 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
 8. **Objects and armatures.** Objects (transforms, world matrices, hierarchy, modifiers,
    constraints, pose), collections, scenes, armatures and bone collections
    (`docs/plans/m8-objects-armatures.md`).
-9. **Materials.**
+9. **Materials.** Settings, shader node trees and node groups as Blender 5.3 loads them
+   (`docs/plans/m9-materials.md`).
 10. **Mesh extras.** MFace conversion (pre-2.63 files), custom-normal decoding, `MDisps`.
 11. **Optional, not requested.**
    - Following linked libraries: a lazy `LibraryResolver` (native, plus a JS callback in
@@ -684,6 +685,14 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
     Blender are skipped).
   - **Fixes on the way:** `ListIter` on lists of subclassed items (`docs/debugging.md`).
   - **litestl PR #26, merged:** stale wasm views while reading the binding info.
+- **Milestone 9 (materials): done, 2026-12-02.** The record is in
+  `docs/plans/m9-materials.md`; the model in `docs/data-model-material.md`.
+  - **Oracle:** 100 of 100 corpus files match Blender 5.3 (2 that crash Blender are
+    skipped).
+  - **Approach:** a socket-declaration table generated from Blender 5.3
+    (`tools/gen_shader_nodes.py`), the socket sync, and about 30 load-time rules run in
+    Blender's order. Old changes that no corpus file needs get a `not_migrated` warning.
+  - **Fix on the way:** `StructView::field` crashed on an invalid view.
 
 ## Decisions (user, 2026-12-02)
 

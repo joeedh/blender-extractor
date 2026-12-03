@@ -102,6 +102,28 @@ int32_t pointer_array_id(const StructView &s, std::string_view name, int64_t i)
   return r.block;
 }
 
+StructView pointer_array_struct(const StructView &s, std::string_view name, int64_t i)
+{
+  const BlendFile &f = s.file();
+  const Target t = get_ptr(s, name);
+  const int psize = f.header().pointer_size;
+  if (!t.found() || i < 0 || i >= f.blocks()[t.block].length / psize) {
+    return {};
+  }
+  const size_t at = t.offset + size_t(i * psize);
+  const uint64_t old =
+      psize == 8 ? f.reader().get<uint64_t>(at) : f.reader().get<uint32_t>(at);
+  const Resolved r = f.resolve(old, t.owner, false);
+  if (r.state != Resolved::State::Found) {
+    return {};
+  }
+  const BlockInfo &b = f.blocks()[r.block];
+  if (block_is_raw(b)) {
+    return {};
+  }
+  return StructView(&f, b.sdna_index, size_t(b.offset), t.owner);
+}
+
 int32_t get_id(const StructView &s, std::string_view name)
 {
   const Target t = get_ptr(s, name);
@@ -114,6 +136,19 @@ int32_t get_id(const StructView &s, std::string_view name)
 bool has_member(const StructView &s, std::string_view name)
 {
   return s.valid() && s.field(name).has_value();
+}
+
+void list_items(const BlendFile &f,
+                const StructView &list,
+                util::Vector<StructView, 16> &out)
+{
+  if (!list.valid()) {
+    return;
+  }
+  ListIter it(f, list);
+  for (StructView item = it.next(); item.valid(); item = it.next()) {
+    out.append(item);
+  }
 }
 
 } // namespace bx::exporter

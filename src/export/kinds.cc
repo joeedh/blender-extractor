@@ -1,6 +1,8 @@
 #include "export/kinds.h"
 
 #include "export/armature/json.h"
+#include "export/material/build.h"
+#include "export/material/json.h"
 #include "export/mesh/build.h"
 #include "export/mesh/document.h"
 #include "export/object/json.h"
@@ -15,6 +17,8 @@ bool parse_kind(std::string_view word, Kind &out)
     out = Kind::Object;
   } else if (word == "armature") {
     out = Kind::Armature;
+  } else if (word == "material") {
+    out = Kind::Material;
   } else {
     return false;
   }
@@ -23,7 +27,7 @@ bool parse_kind(std::string_view word, Kind &out)
 
 const char *kind_list()
 {
-  return "mesh, object or armature";
+  return "mesh, object, armature or material";
 }
 
 const IdKind &id_kind(Kind kind)
@@ -35,6 +39,8 @@ const IdKind &id_kind(Kind kind)
     return object::OBJECT_KIND;
   case Kind::Armature:
     break;
+  case Kind::Material:
+    return material::MATERIAL_KIND;
   }
   return armature::ARMATURE_KIND;
 }
@@ -57,6 +63,9 @@ void write_one(JsonWriter &w,
   case Kind::Armature:
     armature::write_armature_json(w, f, armature::export_armature(f, block));
     return;
+  case Kind::Material:
+    material::write_one_material(w, f, block);
+    return;
   }
 }
 
@@ -74,6 +83,8 @@ Status write_document(JsonWriter &w,
     return object::write_object_document(w, f, file_label, names);
   case Kind::Armature:
     return armature::write_armature_document(w, f, file_label, names);
+  case Kind::Material:
+    return material::write_material_document(w, f, file_label, names);
   }
   return Status::error(ErrorCode::Usage, "unsupported export kind");
 }

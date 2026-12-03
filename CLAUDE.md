@@ -44,17 +44,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - The implementation plan is `docs/plans/implementation-plan.md`. It records verified facts
   about the `.blend` format, litestl's limits and the corpus, and it lists the milestones.
   Read it before writing code.
-- Milestones 1 to 8 are done: scaffold, container layer, views and output, query, mesh
+- Milestones 1 to 9 are done: scaffold, container layer, views and output, query, mesh
   export (the MVP), coverage (shape key settings, face maps), the wasm/TypeScript API,
-  and object and armature export.
-  - `blendex info`, `dna`, `query` and `export mesh|object|armature` work. The query
-    language is described in `docs/query.md`; the export model in `docs/data-model.md`
-    (meshes) and `docs/data-model-scene.md` (objects, collections, scenes, armatures);
-    the TypeScript API in `docs/typescript.md`. Design records are in
+  object and armature export, and material export.
+  - `blendex info`, `dna`, `query` and `export mesh|object|armature|material` work. The
+    query language is described in `docs/query.md`; the export model in
+    `docs/data-model.md` (meshes), `docs/data-model-scene.md` (objects, collections,
+    scenes, armatures) and `docs/data-model-material.md` (materials, shader node
+    groups); the TypeScript API in `docs/typescript.md`. Design records are in
     `docs/plans/m4-query.md`, `docs/plans/m5-mesh-export.md`, `docs/plans/m6-coverage.md`,
-    `docs/plans/m7-wasm.md` and `docs/plans/m8-objects-armatures.md`.
-  - Next: milestone 9 (materials), 10 (mesh extras: MFace, custom normals, MDisps), 11
-    (optional: following linked libraries).
+    `docs/plans/m7-wasm.md`, `docs/plans/m8-objects-armatures.md` and
+    `docs/plans/m9-materials.md`.
+  - Next: milestone 10 (mesh extras: MFace, custom normals, MDisps), 11 (optional:
+    following linked libraries).
   - **Mesh oracle:** `python tests/oracle/run.py` checks `export mesh` against Blender 5.3
     (installed at `C:/Program Files/Blender Foundation/Blender 5.3`). It runs the 10 MVP
     files by default; pass file names or `--list FILE` for others. Not part of ctest.
@@ -62,6 +64,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     files to add face maps (no corpus file has any) and runs the mesh oracle on them.
   - **Scene oracle:** `python tests/oracle/scene/run.py [--coverage|--all]` checks
     `export object` and `export armature` against Blender 5.3.
+  - **Material oracle:** `python tests/oracle/material/run.py [--all|FILE...]` checks
+    `export material` against Blender 5.3 (`--verbose` prints every problem).
 
 ## Build and test
 
@@ -134,6 +138,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     Blender adds on load.
   - `src/export/armature/`: bones in Blender's order (`bones.cc`), bone collections
     from layers and groups or from the 4.0+ list, bone colors.
+  - `src/export/material/`: materials and shader node groups.
+    - `node_decls.inc` is generated: every 5.3 shader node's sockets, defaults and
+      enums. Regenerate with `"C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"
+      --background --factory-startup --python tools/gen_shader_nodes.py`.
+    - `read` (the tree as stored), `props` (node settings by Python name), `sync` (sockets
+      to the 5.3 declarations), `settings`, `interface`, `edit` (helpers for rules).
+    - `rules/`: Blender's load-time changes, before and after the sync, in its order.
+      `link_into` answers as Blender's `socket->link` does during loading, which is not
+      the same as "a link exists" (`docs/debugging.md`).
+  - `src/export/idprops.*`: ID property lookups (armature colors, Cycles settings).
   - `src/export/mesh/`: mesh export.
     - `model.*`, `model_json.*`: the normalized model and its JSON.
     - `read.*`: struct-member columns and CustomData layer lists.

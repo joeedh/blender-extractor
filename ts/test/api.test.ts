@@ -127,6 +127,9 @@ describe('without the corpus', () => {
     assert.deepEqual(objects.collections, [])
     assert.deepEqual(objects.scenes, [])
     assert.deepEqual(f.exportArmatures().armatures, [])
+    const materials = f.exportMaterials()
+    assert.deepEqual(materials.materials, [])
+    assert.deepEqual(materials.node_groups, [])
     assert.throws(
       () => f.exportTo({text() {}}, [], {kind: 'object', buffers: true}),
       (e: unknown) => e instanceof BlendexError && e.code === 'usage'
@@ -263,7 +266,7 @@ describe('with the corpus: the same output as blendex.exe', () => {
       same(f.query('object[*]', {pretty: false}), cli(['query', path!, 'object[*]', '--compact']), 'query object[*]')
       same(f.query('mesh[*].name'), cli(['query', path!, 'mesh[*].name']), 'query mesh[*].name')
       same(f.exportText([], {pretty: false}), cli(['export', 'mesh', path!, '--compact']), 'export')
-      for (const kind of ['object', 'armature'] as const) {
+      for (const kind of ['object', 'armature', 'material'] as const) {
         same(f.exportText([], {kind, pretty: false}), cli(['export', kind, path!, '--compact']), `export ${kind}`)
       }
 
@@ -302,6 +305,10 @@ describe('with the corpus: the same output as blendex.exe', () => {
     const pick = names.slice(0, 2)
     same(f.exportText(pick, {pretty: false}), cli(['export', 'mesh', one!, ...pick, '--compact']), 'named export')
     same(f.exportText([], {kind: 'armature'}), cli(['export', 'armature', one!]), 'pretty armature export')
+    same(f.exportText([], {kind: 'material'}), cli(['export', 'material', one!]), 'pretty material export')
+    const mat = f.exportMaterials()
+    assert.ok(mat.materials.length > 0)
+    assert.ok(mat.materials[0].node_tree.nodes.length > 0)
     const rig = f.exportObjects(['Armature'])
     assert.equal(rig.objects.length, 1)
     assert.equal(rig.objects[0].type, 'armature')

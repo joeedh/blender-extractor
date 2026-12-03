@@ -8,24 +8,6 @@ namespace bx::armature {
 
 using namespace exporter;
 
-namespace {
-
-/* The items of a ListBase, in order. */
-void list_items(const BlendFile &f,
-                const StructView &list,
-                util::Vector<StructView, 16> &out)
-{
-  if (!list.valid()) {
-    return;
-  }
-  ListIter it(f, list);
-  for (StructView item = it.next(); item.valid(); item = it.next()) {
-    out.append(item);
-  }
-}
-
-} // namespace
-
 void collect_bones(const BlendFile &f,
                    const StructView &arm,
                    util::Vector<BoneVisit, 64> &out)

@@ -75,9 +75,9 @@ public:
              bool full,
              bool pretty);
   /**
-   * An `export` document: `kind` is "mesh", "object" or "armature". `names` holds ID
-   * names separated by NUL characters; empty exports every ID of the kind. For meshes,
-   * `maxItems` < 0 writes every value, and with `buffers` bulk arrays go to
+   * An `export` document: `kind` is "mesh", "object", "armature" or "material". `names`
+   * holds ID names separated by NUL characters; empty exports every ID of the kind. For
+   * meshes, `maxItems` < 0 writes every value, and with `buffers` bulk arrays go to
    * `Output.binary` and the JSON refers to them by offset.
    */
   bool exportData(uint32_t out,

@@ -14,12 +14,12 @@
 
 namespace bx::exporter {
 
-enum class Kind { Mesh, Object, Armature };
+enum class Kind { Mesh, Object, Armature, Material };
 
 /** False for a word that names no kind. */
 bool parse_kind(std::string_view word, Kind &out);
 
-/** The kinds, for messages: "mesh, object or armature". */
+/** The kinds, for messages: "mesh, object, armature or material". */
 const char *kind_list();
 
 /** The ID type a kind exports. */

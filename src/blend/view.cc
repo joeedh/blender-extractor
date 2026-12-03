@@ -37,6 +37,9 @@ int prim_size(Prim p)
 
 std::optional<FieldView> StructView::field(std::string_view name) const
 {
+  if (!valid()) {
+    return std::nullopt;
+  }
   const Member *m = find_member_any(file_->sdna(), struct_index_, name);
   if (!m) {
     return std::nullopt;

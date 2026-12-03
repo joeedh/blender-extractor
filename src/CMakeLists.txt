@@ -19,6 +19,23 @@ add_library(bx_core STATIC
   export/document.cc
   export/document.h
   export/fields.cc
+  export/idprops.cc
+  export/material/build.cc
+  export/material/decls.cc
+  export/material/edit.cc
+  export/material/interface.cc
+  export/material/json.cc
+  export/material/props.cc
+  export/material/read.cc
+  export/material/settings.cc
+  export/material/rules/eevee.cc
+  export/material/rules/legacy_nodes.cc
+  export/material/rules/noise.cc
+  export/material/rules/out_of_scope.cc
+  export/material/rules/principled.cc
+  export/material/rules/rules.cc
+  export/material/rules/use_nodes.cc
+  export/material/sync.cc
   export/fields.h
   export/kinds.cc
   export/kinds.h

@@ -178,9 +178,9 @@ Status Evaluator::functions(Stream &io)
       const std::string_view what = fn.has_arg ? q_.str(fn.arg) : std::string_view();
       exporter::Kind kind;
       if (!exporter::parse_kind(what, kind)) {
-        return error(
-            fn.col,
-            "export needs a type: export(mesh), export(object) or export(armature)");
+        return error(fn.col,
+                     "export needs a type: export(mesh), export(object), "
+                     "export(armature) or export(material)");
       }
       const exporter::IdKind &idk = exporter::id_kind(kind);
       for (const Item &it : io.items) {

@@ -54,7 +54,7 @@ export interface QueryOptions extends InfoOptions {
 }
 
 /** The kinds of export document (docs/data-model.md). */
-export type ExportKind = 'mesh' | 'object' | 'armature'
+export type ExportKind = 'mesh' | 'object' | 'armature' | 'material'
 
 export interface ExportOptions {
   /** Which document exportText() and exportTo() write (default 'mesh'). */
@@ -94,11 +94,20 @@ export interface ObjectDocument {
   linked: any[]
 }
 
-/** The `export armature` document (docs/data-model.md). */
+/** The `export armature` document (docs/data-model-scene.md). */
 export interface ArmatureDocument {
   file: string
   blender: string
   armatures: any[]
+  linked: any[]
+}
+
+/** The `export material` document (docs/data-model-material.md). */
+export interface MaterialDocument {
+  file: string
+  blender: string
+  materials: any[]
+  node_groups: any[]
   linked: any[]
 }
 
@@ -343,6 +352,11 @@ export class BlendFile {
   /** The armature export document, parsed. */
   exportArmatures(names: string[] = []): ArmatureDocument {
     return JSON.parse(this.exportText(names, {kind: 'armature', pretty: false}))
+  }
+
+  /** The material export document, parsed: materials and the node groups they use. */
+  exportMaterials(names: string[] = []): MaterialDocument {
+    return JSON.parse(this.exportText(names, {kind: 'material', pretty: false}))
   }
 
   /** Streams an export document (`opts.kind`, default 'mesh') to `out`. */

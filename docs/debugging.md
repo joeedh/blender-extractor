@@ -125,3 +125,55 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
 - **How to spot it next time:** load the module and print `bindingInfo.Offsets.Base.type`.
   If it is `undefined` while the descriptor words in memory look right, a view was stale.
   Suspect stale views whenever a failure appears only after the wasm binary grows.
+
+### Material export crashes on old files (segfault, no message)
+
+- **Symptom:** `blendex export material` exits with a segfault on some 2.8x/2.9x files
+  (Ace, AnimeGirl, Scene1). Exporting one material at a time shows which one.
+- **Cause:** a Map Range node from before 3.0 has no storage. `get_ptr` gives a null
+  target, `storage_view` an invalid `StructView`, and `StructView::field` dereferenced the
+  view's null file pointer.
+- **Fix:** `StructView::field` returns nothing for an invalid view, so every `get_*`
+  reader falls back as it does for a missing member.
+- **How to spot it next time:** lldb from Visual Studio fails to start here (it wants
+  `python311.dll`). Bisect with `fputs` + `fflush(stderr)` trace points (tagged
+  `CLAUDENOTE:`), first around the export stages, then per node.
+
+### A versioning rule links a socket that Blender leaves unlinked
+
+- **Symptom:** the 4.0 Specular Tint conversion in ToonBrdf (AnimeGirl) added a link from
+  the Base Color source into its first Mix node. Blender 5.3 has no such link.
+- **Cause:** during loading, Blender asks `socket->link` whether an input is linked. That
+  pointer is the one stored in the file. `node_remove_link` clears it, but
+  `node_add_link` never sets it. The 4.0 subsurface step had re-linked Base Color through
+  a new Mix, so to the later Specular Tint step, Base Color looked unlinked.
+- **Fix:** `Link::socket_ptr` records whether the target socket's pointer names the link
+  (from the file; false for links added on load; cleared on removal). `link_into` asks
+  it, as Blender's code does. `any_link_into` is for code that walks the link list.
+- **How to spot it next time:** when a rule's links differ from Blender's only for nodes
+  that an earlier rule touched, check whether Blender reads `sock->link` or walks
+  `ntree->links`.
+
+### An old group's vector interface range differs from the file
+
+- **Symptom:** a 2.83 group's vector socket stores min -1, max 1, but Blender 5.3 shows
+  min 0, max -1.
+- **Cause:** for files before 3.0, Blender reads socket values as raw buffers in the 4.4
+  layout (`value[3]`). A typed block, though, has already been converted to the 5.3
+  layout (`value[4]`) by then. The zero-filled fourth component lands in `min`, and
+  `min` in `max`. Raw (untyped) blocks from older 2.83 builds read correctly.
+- **Fix:** `read_value_member` applies the same shift for typed vector values before 3.0.
+- **How to spot it next time:** a range that is "shifted by one float" against the
+  stored struct. Compare the file's `$dna.bNodeSocketValueVector` with the 5.3 struct.
+
+### Nodes inserted on load get names like "Principled BSDF.001"
+
+- **Symptom:** the 5.0 "Use Nodes" frame came out with `Material Output.001` and
+  `Principled BSDF.001` where Blender has the plain names.
+- **Cause:** `tools/gen_shader_nodes.py` added each node to a new material's default tree,
+  which already holds a Principled BSDF and a Material Output. The generated default
+  names took a `.001` suffix, and `is_active_output` was recorded as true.
+- **Fix:** the generator clears the tree before adding each node type. New output nodes
+  start inactive, and the after-load rule picks one active output per type.
+- **How to spot it next time:** grep `node_decls.inc` for `BX_NODE_BEGIN(` names ending
+  in a digit.

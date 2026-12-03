@@ -7,6 +7,8 @@
 
 #include "blend/view.h"
 
+#include "litestl/util/vector.h"
+
 #include <string_view>
 
 namespace bx::exporter {
@@ -33,8 +35,18 @@ StructView get_struct(const StructView &s, std::string_view name);
  * it does not resolve to an ID.
  */
 int32_t pointer_array_id(const StructView &s, std::string_view name, int64_t i);
+/**
+ * Item `i` of a pointer array of data blocks (`bNodeTreeInterfaceItem **items_array`), as
+ * the struct its block was written as. Invalid when out of range, null or dangling.
+ */
+StructView pointer_array_struct(const StructView &s, std::string_view name, int64_t i);
 /** The ID block that pointer member `name` points to, or -1. */
 int32_t get_id(const StructView &s, std::string_view name);
+/** Appends the items of `ListBase` view `list` to `out`, in order. Nothing for an
+ * invalid view. */
+void list_items(const BlendFile &f,
+                const StructView &list,
+                util::Vector<StructView, 16> &out);
 /** True if the struct definition has member `name` (stored or current name). */
 bool has_member(const StructView &s, std::string_view name);
 

@@ -2,6 +2,7 @@
 
 #include "export/armature/bones.h"
 #include "export/fields.h"
+#include "export/idprops.h"
 #include "export/unique_name.h"
 #include "format/aliases.h"
 
@@ -26,7 +27,6 @@ constexpr int BONE_NO_LOCAL_LOCATION = 1 << 22;
 constexpr int BONE_RELATIVE_PARENTING = 1 << 23;
 constexpr int INHERIT_SCALE_NONE_LEGACY = 4;
 constexpr int BONE_COLLECTION_VISIBLE = 1 << 0;
-constexpr int IDP_STRING = 0;
 
 util::string str(std::string_view s)
 {
@@ -35,19 +35,6 @@ util::string str(std::string_view s)
     out += c;
   }
   return out;
-}
-
-void list_items(const BlendFile &f,
-                const StructView &list,
-                util::Vector<StructView, 16> &out)
-{
-  if (!list.valid()) {
-    return;
-  }
-  ListIter it(f, list);
-  for (StructView item = it.next(); item.valid(); item = it.next()) {
-    out.append(item);
-  }
 }
 
 void read_color_bytes(const StructView &s, const char *name, float out[3])
@@ -129,27 +116,6 @@ int add_collection(Armature &a, std::string_view name, bool visible)
   return int(a.collections.size()) - 1;
 }
 
-/* A string ID property `name` of the armature, or "". */
-std::string_view
-string_property(const BlendFile &f, const StructView &arm, const char *name)
-{
-  const StructView id = get_struct(arm, "id");
-  const Target props = id.valid() ? get_ptr(id, "properties") : Target();
-  if (props.shape != Target::Shape::Structs) {
-    return {};
-  }
-  const StructView data = get_struct(target_struct(f, props, 0), "data");
-  util::Vector<StructView, 16> children;
-  list_items(f, data.valid() ? get_struct(data, "group") : StructView(), children);
-  for (const StructView &p : children) {
-    if (get_str(p, "name") == name && get_int(p, "type") == IDP_STRING) {
-      const StructView pd = get_struct(p, "data");
-      return pd.valid() ? get_str(pd, "pointer") : std::string_view();
-    }
-  }
-  return {};
-}
-
 /* Before 4.0: bone layers and pose bone groups, converted as Blender 4.0 converts them.
  */
 void collections_from_layers(const BlendFile &f, const StructView &arm, Armature &a)
@@ -164,7 +130,7 @@ void collections_from_layers(const BlendFile &f, const StructView &arm, Armature
     }
     char key[32], name[160];
     snprintf(key, sizeof(key), "layer_name_%d", layer);
-    const std::string_view custom = string_property(f, arm, key);
+    const std::string_view custom = idprop_string(f, idprop_path(f, arm, {key}));
     if (!custom.empty()) {
       snprintf(name,
                sizeof(name),

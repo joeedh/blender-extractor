@@ -1,6 +1,7 @@
-/* `blendex export KIND FILE [NAME...]`: meshes, objects or armatures in the normalized
- * model (docs/data-model.md). With `--buffer PATH`, a mesh export's bulk arrays go to
- * PATH as binary and the JSON refers to them by offset (docs/output-format.md). */
+/* `blendex export KIND FILE [NAME...]`: meshes, objects, armatures or materials in the
+ * normalized model (docs/data-model.md). With `--buffer PATH`, a mesh export's bulk
+ * arrays go to PATH as binary and the JSON refers to them by offset
+ * (docs/output-format.md). */
 
 #include "blend/blend_file.h"
 #include "cli/commands.h"
