@@ -192,7 +192,7 @@ Bound under the namespace `blendex`, so the generated TS lands in `blendex/`:
 
 ## Out of scope
 
-- Following linked libraries from JS (milestone 9).
+- Following linked libraries from JS (milestone 9 at the time; done in milestone 11).
 - An N-API build, and a build without threads (for pages that aren't cross-origin
   isolated).
 - A litestl fast path for span input. Not needed, since bulk input avoids spans.

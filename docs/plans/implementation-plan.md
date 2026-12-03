@@ -3,7 +3,9 @@
 `blendex` is a C++ CLI, and a wasm-backed TypeScript library, that reads `.blend` files with
 no Blender code linked in.
 
-Status: pressure-tested once (results at the end) and revised. Not yet implemented.
+Status: implemented. Milestones 1 to 11 are done (see "Progress"); milestone 12 is
+optional and was not requested. The design sections below are the plan as written. Where
+a milestone changed the design, its record in `docs/plans/` describes what was built.
 
 ## Goals
 
@@ -16,7 +18,7 @@ Status: pressure-tested once (results at the end) and revised. Not yet implement
   - Struct contents are decoded only when a query or exporter reads them.
   - Reading one mesh therefore touches only that mesh's blocks.
   - Opening linked-library `.blend` files lazily is a separate, post-MVP feature
-    (milestone 9). The user didn't ask for it.
+    (milestone 9 in this plan; built as milestone 11).
 - **Query language.** A small path language for exploring any file, with output an LLM can
   read directly.
 - **Exporters.** These map raw, version-dependent DNA data to a normalized,
@@ -275,6 +277,10 @@ docs/                     format.md, data-model.md, query.md, output-format.md
     - The wasm version is a JS callback, through litestl foreign dispatch. It is
       synchronous, so JS must have the bytes ready, or answer "missing".
   - A missing library is not an error: queries show `{"$missing_library": path}`.
+  - **As built (milestone 11, `docs/plans/m11-libraries.md`):** the interface is
+    `LibraryLoader` (`DiskLoader`, or `ProvidedLoader` filled from JS ahead of time,
+    not a synchronous callback). A placeholder that can't be followed is written with
+    `$unresolved`, not `$missing_library`.
 
 ### Layer 4: values and text output (`src/value`)
 
@@ -470,7 +476,8 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
   - `exportMesh(name) → {manifest: string, buffer: Uint8Array}`.
   - `info() → string`.
 - **Libraries** (only if milestone 9 is done) come through a JS `LibraryResolver` (foreign
-  dispatch, synchronous).
+  dispatch, synchronous). As built (milestone 11): JS provides library files ahead of
+  time, through `loadLibraries`, and asks again for any that those need.
 - **Threads.** No threads anywhere in code that is built for wasm.
 
 ## Build
@@ -785,6 +792,7 @@ reader built to the plan's model matched Blender byte for byte on the MVP meshes
 - **MVP files don't exercise shape keys, colors, face sets or bevel weights.** → Added an
   oracle coverage set and milestone 6.
 
-**Not yet verified:** the miniz gzip path, the zstd build on linux, the query language's
-usability for LLMs (test it once milestone 4 exists), and the `allocInput` zero-copy view
-in litestl's binding.
+**Not yet verified:** the `linux` preset (it has never been built), and the query
+language's usability for LLMs. Since verified: the miniz gzip path
+(`NormalMapExample.blend` is gzip, in every oracle run) and the `allocInput` zero-copy
+view (milestone 7's TypeScript tests).

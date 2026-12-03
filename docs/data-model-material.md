@@ -152,7 +152,7 @@ socket identifiers.
 | Code | Meaning |
 |---|---|
 | `unknown_node` | blendex has no settings table for this node type; `properties` is empty |
-| `linked_group` | a group node uses a group from another file, whose interface blendex can't see; its sockets are as stored |
+| `linked_group` | a group node uses a group from another file; its sockets are as stored, not as that file's group declares them |
 | `not_migrated` | a change Blender makes on load that blendex does not make: 2.81's Vector Math, Mapping and Voronoi changes, 2.81's Add and Multiply blend modes, 2.83's Wave directions, trees from before 2.80, and a 4.2 EEVEE blend-mode conversion Blender itself gives up on |
 
 ## How the version changes are made
