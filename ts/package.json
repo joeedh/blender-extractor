@@ -1,0 +1,17 @@
+{
+  "name": "blendex",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads .blend files in JavaScript: blendex compiled to wasm (docs/typescript.md).",
+  "license": "MIT",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.3.0",
+    "esbuild-wasm": "0.25.9",
+    "typescript": "5.9.3"
+  }
+}

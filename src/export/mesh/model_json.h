@@ -2,14 +2,18 @@
 
 /** \file The mesh model as JSON (docs/data-model.md). */
 
+#include "base/byte_sink.h"
 #include "export/mesh/model.h"
 #include "value/json_writer.h"
 
 namespace bx::mesh {
 
 struct JsonOptions {
-  /** Elide bulk arrays longer than this; -1 writes everything. */
+  /** Elide bulk arrays longer than this; -1 writes everything. Ignored in buffer mode. */
   int max_items = -1;
+  /** Buffer mode: bulk arrays go to this binary stream, and the JSON refers to them by
+   * offset (docs/output-format.md). Null writes them as JSON. */
+  BinaryOut *buffer = nullptr;
 };
 
 void write_mesh_json(JsonWriter &w, const Mesh &m, const JsonOptions &opts);

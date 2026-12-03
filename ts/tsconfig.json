@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "lib": ["ES2022", "DOM", "ESNext.Disposable"],
+    "types": ["node"],
+    "paths": {
+      "@litestl/typescript-runtime": ["../extern/litestl/binding/typescriptRuntime/index.ts"],
+      "blendex-generated/*": ["./generated/*"]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "generated/**/*.ts"]
+}

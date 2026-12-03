@@ -26,12 +26,14 @@ struct CommonOptions {
   bool full = false;
   /** Read the query from this file instead of the command line ("-" for stdin). */
   const char *query_file = nullptr;
+  /** Buffer mode's binary output (export). */
+  const char *buffer_path = nullptr;
 };
 
 /**
  * Splits `args` into positional arguments and the common options (`--compact`,
- * `--max-items N`, `--depth N`, `--full`, `--query-file PATH`). Unknown `--` options are
- * an error.
+ * `--max-items N`, `--depth N`, `--full`, `--query-file PATH`, `--buffer PATH`). Unknown
+ * `--` options are an error.
  */
 Status parse_common(int argc,
                     char **argv,

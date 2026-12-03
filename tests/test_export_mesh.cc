@@ -4,6 +4,7 @@
 
 #include "blend/blend_file.h"
 #include "export/mesh/build.h"
+#include "export/mesh/model_json.h"
 #include "export/mesh/rules/rules.h"
 
 #include "support/blend_builder.h"
@@ -39,7 +40,7 @@ namespace {
  * - An absolute Key (eval time 12.5) with "Basis" and "Smile". Smile is muted, has value
  *   0.5, pos 0.25, catmull-rom interpolation, and positions (i, 0, 0).
  */
-ByteBuffer make_legacy_mesh(Endian endian, int ptr)
+ByteBuffer make_legacy_mesh(Endian endian, int ptr, int32_t totvert = 5)
 {
   BlendBuilder b(endian, ptr, HeaderStyle::Legacy);
   b.set_version("280");
@@ -153,7 +154,7 @@ ByteBuffer make_legacy_mesh(Endian endian, int ptr)
   P(me, 0x200).put<int32_t>(1).put<int32_t>(0); /* edata */
   P(me, 0x300).put<int32_t>(2).put<int32_t>(0); /* pdata */
   P(me, 0x400).put<int32_t>(3).put<int32_t>(0); /* ldata */
-  me.put<int32_t>(5).put<int32_t>(6).put<int32_t>(2).put<int32_t>(7);
+  me.put<int32_t>(totvert).put<int32_t>(6).put<int32_t>(2).put<int32_t>(7);
   me.put<uint8_t>(4).zeros(7); /* cd_flag: edge crease */
   P(me, 0x20);                 /* key */
   b.block("ME\0\0", s_mesh, 1, 0x10, me);
@@ -414,6 +415,80 @@ void check_legacy(Endian endian, int ptr)
   test_assert(m.unsupported.size() == 0);
 }
 
+/* A vertex count no file of this size could hold (on wasm32, times 12 it would wrap
+ * size_t to 8 bytes) skips the mesh instead of allocating from it. */
+void check_bad_counts()
+{
+  ByteBuffer bytes = make_legacy_mesh(Endian::Little, 8, 0x15555556);
+  Result<BlendFile> f =
+      BlendFile::from_bytes(BlendBytes{std::move(bytes), Compression::None});
+  test_assert(f.is_ok());
+  int32_t block = -1;
+  for (int32_t b : f->id_blocks()) {
+    if (f->blocks()[b].code == BlockCode::id('M', 'E')) {
+      block = b;
+    }
+  }
+  const mesh::Mesh m = mesh::export_mesh(*f, block);
+  test_assert(m.points == 0 && m.attributes.size() == 0 && !m.has_topology);
+  test_assert(m.warnings.size() == 1 && mesh::view(m.warnings[0].code) == "bad_count");
+}
+
+/* Collects what a document writes, for the buffer-mode check. */
+class CaptureSink : public ByteSink {
+public:
+  util::Vector<uint8_t, 64> text_bytes, binary_bytes;
+  void text(std::span<const uint8_t> b) override
+  {
+    for (uint8_t c : b) {
+      text_bytes.append(c);
+    }
+  }
+  void binary(std::span<const uint8_t> b) override
+  {
+    for (uint8_t c : b) {
+      binary_bytes.append(c);
+    }
+  }
+};
+
+/* Buffer mode: each array starts at a 16-byte boundary with zero padding before it,
+ * keeps the model's bytes, and the JSON names its offset and size. */
+void check_buffer_mode()
+{
+  CaptureSink sink;
+  BinaryOut binary(sink);
+  mesh::JsonOptions opts;
+  opts.max_items = 1; /* ignored in buffer mode */
+  opts.buffer = &binary;
+  const uint8_t flags[3] = {1, 0, 1};
+  const float pos[3] = {1.5f, -2.0f, 0.25f};
+  {
+    JsonWriter w(&sink, false);
+    w.begin_array();
+    mesh::write_bulk(w, "bool", Prim::U8, 1, 3, flags, opts);
+    mesh::write_bulk(w, "float3", Prim::F32, 3, 1, pos, opts);
+    mesh::write_bulk(w, "int32", Prim::I32, 1, 0, nullptr, opts);
+    w.end_array();
+    w.finish();
+  }
+  const std::string_view text(reinterpret_cast<const char *>(sink.text_bytes.data()),
+                              size_t(sink.text_bytes.size()));
+  test_assert(text == R"([{"$t":"bool","n":3,"buffer":{"offset":0,"bytes":3}},)"
+                      R"({"$t":"float3","n":1,"buffer":{"offset":16,"bytes":12}},)"
+                      R"({"$t":"int32","n":0,"buffer":{"offset":32,"bytes":0}}])"
+                      "\n");
+  test_assert(binary.size() == 32 && sink.binary_bytes.size() == 32);
+  test_assert(memcmp(sink.binary_bytes.data(), flags, 3) == 0);
+  for (int i = 3; i < 16; i++) {
+    test_assert(sink.binary_bytes[i] == 0);
+  }
+  test_assert(memcmp(sink.binary_bytes.data() + 16, pos, 12) == 0);
+  for (int i = 28; i < 32; i++) {
+    test_assert(sink.binary_bytes[i] == 0);
+  }
+}
+
 mesh::Mesh model(int64_t faces, int64_t corners)
 {
   mesh::Mesh m;
@@ -483,5 +558,7 @@ int main()
   check_legacy(Endian::Big, 4);
   check_face_order();
   check_uv_rules();
+  check_bad_counts();
+  check_buffer_mode();
   return test_end();
 }

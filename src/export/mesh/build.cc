@@ -57,6 +57,20 @@ int32_t override_reference(const BlendFile &f, int32_t block)
   return ref.found() ? ref.block : -1;
 }
 
+/* Every element stores at least 4 bytes somewhere in the file (a position, an edge's
+ * vertex pair, a corner's vertex, a face offset), so larger counts are corrupt. This
+ * also bounds every buffer sized from a count, which on wasm32 could wrap size_t. */
+static bool counts_plausible(const BlendFile &f, const Mesh &m)
+{
+  const int64_t limit = int64_t(f.size() / 4);
+  for (int64_t n : {m.points, m.edges, m.faces, m.corners}) {
+    if (n < 0 || n > limit) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool is_exportable_mesh(const BlendFile &f, int32_t block)
 {
   const BlockInfo &info = f.blocks()[block];
@@ -79,6 +93,11 @@ Mesh export_mesh(const BlendFile &f, int32_t block)
   m.edges = get_int(c.me, "totedge", 0);
   m.faces = get_int(c.me, "totpoly", 0);
   m.corners = get_int(c.me, "totloop", 0);
+  if (!counts_plausible(f, m)) {
+    m.warn("bad_count", "element counts exceed what the file could hold; mesh skipped");
+    m.points = m.edges = m.faces = m.corners = 0;
+    return m;
+  }
 
   collect_layers(f, c.me, "vdata", Domain::Point, c.layers);
   collect_layers(f, c.me, "edata", Domain::Edge, c.layers);

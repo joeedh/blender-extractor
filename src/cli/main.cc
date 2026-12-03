@@ -3,9 +3,15 @@
 
 #include "base/status.h"
 #include "cli/commands.h"
+#include "value/json_writer.h"
 
 #include <cstdio>
 #include <cstring>
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 #ifndef BLENDEX_VERSION
 #define BLENDEX_VERSION "0.0.0"
@@ -25,7 +31,7 @@ const char *const USAGE =
     "          --depth N --max-items N --full --compact --query-file PATH|-\n"
     "  export  mesh FILE [NAME...]  export meshes in the normalized model "
     "(docs/data-model.md)\n"
-    "          --max-items N --compact\n"
+    "          --max-items N --compact --buffer PATH\n"
     "  dna     FILE [STRUCT]        print the file's SDNA schema\n"
     "\n"
     "  --version                    print the version\n"
@@ -37,34 +43,12 @@ int print_usage(FILE *out, int code)
   return code;
 }
 
-/* Errors go to stderr as one JSON object, so scripts and LLMs can parse them. */
-void print_json_string(FILE *out, const char *s)
-{
-  fputc('"', out);
-  for (; *s; s++) {
-    const unsigned char c = static_cast<unsigned char>(*s);
-    if (c == '"' || c == '\\') {
-      fputc('\\', out);
-      fputc(c, out);
-    } else if (c < 0x20) {
-      fprintf(out, "\\u%04x", c);
-    } else {
-      fputc(c, out);
-    }
-  }
-  fputc('"', out);
-}
-
 int report(const bx::Status &st)
 {
-  fputs("{\"error\":", stderr);
-  print_json_string(stderr, bx::error_code_name(st.code()));
-  fputs(",\"message\":", stderr);
-  print_json_string(stderr, st.message().c_str());
-  if (st.offset() >= 0) {
-    fprintf(stderr, ",\"offset\":%lld", static_cast<long long>(st.offset()));
-  }
-  fputs("}\n", stderr);
+  /* Errors go to stderr as one JSON object, so scripts and LLMs can parse them. */
+  bx::JsonWriter w(stderr, false);
+  bx::write_error(w, st);
+  w.finish();
 
   switch (st.code()) {
   case bx::ErrorCode::Usage:
@@ -80,6 +64,11 @@ int report(const bx::Status &st)
 
 int main(int argc, char **argv)
 {
+#ifdef _WIN32
+  /* Binary mode keeps output byte-identical to other platforms and to the wasm API
+   * (no CR before each LF). */
+  _setmode(_fileno(stdout), _O_BINARY);
+#endif
   if (argc < 2) {
     return print_usage(stderr, EXIT_USAGE);
   }

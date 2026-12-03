@@ -44,12 +44,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - The implementation plan is `docs/plans/implementation-plan.md`. It records verified facts
   about the `.blend` format, litestl's limits and the corpus, and it lists the milestones.
   Read it before writing code.
-- Milestones 1 to 6 are done: scaffold, container layer, views and output, query, mesh
-  export (the MVP), and coverage (shape key settings, face maps).
+- Milestones 1 to 7 are done: scaffold, container layer, views and output, query, mesh
+  export (the MVP), coverage (shape key settings, face maps), and the wasm/TypeScript API.
   - `blendex info`, `dna`, `query` and `export mesh` work. The query language is described
-    in `docs/query.md`; the export model in `docs/data-model.md`. Design records are in
-    `docs/plans/m4-query.md`, `docs/plans/m5-mesh-export.md` and
-    `docs/plans/m6-coverage.md`.
+    in `docs/query.md`; the export model in `docs/data-model.md`; the TypeScript API in
+    `docs/typescript.md`. Design records are in `docs/plans/m4-query.md`,
+    `docs/plans/m5-mesh-export.md`, `docs/plans/m6-coverage.md` and
+    `docs/plans/m7-wasm.md`.
   - **Mesh oracle:** `python tests/oracle/run.py` checks `export mesh` against Blender 5.3
     (installed at `C:/Program Files/Blender Foundation/Blender 5.3`). It runs the 10 MVP
     files by default; pass file names or `--list FILE` for others. Not part of ctest.
@@ -74,7 +75,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
     `node extern/litestl/configureEnv.mjs --fetch-deps`
   - Configure: `node extern/litestl/configureEnv.mjs cmake --preset wasm`
   - Build: `node extern/litestl/configureEnv.mjs cmake --build build/wasm`
-  - Only `bx_core` builds for wasm so far. There are no wasm tests yet.
+  - Output: `build/wasm/src/bind/blendex.wasm`, the TypeScript API's module.
+- **TypeScript (`ts/`):**
+  - Once: `npm ci` in `ts/` (pinned typescript, esbuild-wasm, @types/node).
+  - Test: `node ts/run.mjs`. It generates the bindings with the native
+    `blendex_gen_ts` into `ts/generated/` (not committed), type-checks, bundles and runs
+    the node tests against the wasm module and `blendex.exe`. ctest runs it as `ts_api`
+    (label `wasm`), skipped until the wasm preset has been built.
 - **Formatting:**
   - Format: `node extern/litestl/configureEnv.mjs cmake --build build/windows --target format`
   - Check only: `--target format-check`
@@ -121,7 +128,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
       `build.cc`.
     - `rules/`: the changes in meaning that the schema does not show. Each is checked
       against the oracle.
-  - `src/cli/`: one file per subcommand.
+  - `src/cli/`: one file per subcommand. The documents themselves are written in
+    `bx_core` (`blend/info.*`, `export/mesh/document.*`, `query/write.cc`), so the CLI and
+    the TypeScript API share them.
+  - `src/base/byte_sink.h`: where output goes, in chunks. `JsonWriter` writes to a
+    `FILE *` or a `ByteSink`; buffer-mode exports send bulk arrays to its binary stream.
+  - `src/bind/`: the TypeScript API's C++ side (`bx_bind`): litestl bindings under
+    `blendex::`, the wasm entry, and `blendex_gen_ts`. Output reaches JS through foreign
+    dispatch (a JS `Output` object), never as one string.
+- **`ts/`:** `src/index.ts` (the API over the generated bindings), `test/`, `run.mjs`.
   - The format as blendex reads it is described in `docs/format.md`.
 - **`extern/`:**
   - `litestl` is a submodule from `github.com/joeedh/litestl`. Local `C:/dev/litestl` also

@@ -1,7 +1,8 @@
 # Output format
 
 Every blendex command writes strict JSON to stdout: pretty-printed by default, on one line
-with `--compact`. Errors go to stderr as `{"error": "<code>", "message": ..., "offset": ...}`,
+with `--compact`. Lines end in LF on every platform, Windows included, and the TypeScript
+API (`docs/typescript.md`) produces the same bytes. Errors go to stderr as `{"error": "<code>", "message": ..., "offset": ...}`,
 where `offset` (a file position) is present only for format errors. This page
 covers how file data is written. Code: `src/value/json_writer.*` (the writer) and
 `src/value/materialize.*` (views to JSON).
@@ -98,3 +99,25 @@ nested struct, followed pointer and list costs one level. When depth runs out:
 - Layer type numbers are not part of the file's schema and have changed meaning over time.
   blendex resolves them from the number, the file's version and the data block's struct;
   see `src/format/cd_types.cc`.
+
+## Buffer mode
+
+`blendex export mesh --buffer PATH`, and exports with `buffers: true` in the TypeScript
+API, take bulk arrays out of the JSON. Each array's bytes go to a separate binary stream
+(the file PATH on the CLI), and the JSON holds a reference in place of `data`:
+
+```json
+{"$t": "float3", "n": 35804, "buffer": {"offset": 0, "bytes": 429648}}
+```
+
+- **Offsets** count from the start of the binary stream. Every array starts at a multiple
+  of 16 bytes, and the padding bytes before it are zero, so any typed array can be made
+  directly over the stream.
+- **Element layout:** the model's own types (`docs/data-model.md`), little-endian, with no
+  padding inside an array. `float3` is 12 bytes per element, `bool` one byte, and so on.
+  Float values keep their exact bits, NaN payloads included.
+- **Complete:** `--max-items` does not apply. Every array is written whole.
+- **Total size:** the document ends with `"buffer": {"bytes": N}`, the stream's length.
+- **Use it for large files:** for `Fox Five.blend` (178 MB), the JSON export is 259 MB.
+  Buffer mode writes 14 KB of JSON plus a 140 MB stream, and a reader parses none of the
+  values.

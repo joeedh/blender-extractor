@@ -33,3 +33,20 @@ set_tests_properties(test_corpus_query PROPERTIES LABELS corpus)
 bx_test(test_export_mesh)
 bx_test(test_corpus_export)
 set_tests_properties(test_corpus_export PROPERTIES LABELS corpus)
+
+# The TypeScript API (ts/run.mjs): generates the bindings with blendex_gen_ts, type-checks
+# them, and runs the node tests against the wasm module from the wasm preset. Needs
+# node and `npm ci` in ts/. Skipped (77) until the wasm module has been built.
+find_program(BLENDEX_NODE node)
+set(BLENDEX_WASM_MODULE "${CMAKE_SOURCE_DIR}/build/wasm/src/bind/blendex.wasm"
+    CACHE FILEPATH "blendex.wasm for the ts_api test")
+if(BLENDEX_NODE AND EXISTS "${CMAKE_SOURCE_DIR}/ts/node_modules")
+  add_test(NAME ts_api
+           COMMAND "${BLENDEX_NODE}" "${CMAKE_SOURCE_DIR}/ts/run.mjs"
+                   --gen-exe $<TARGET_FILE:blendex_gen_ts>
+                   --exe $<TARGET_FILE:blendex>
+                   --wasm "${BLENDEX_WASM_MODULE}")
+  set_tests_properties(ts_api PROPERTIES SKIP_RETURN_CODE 77 LABELS "wasm;corpus")
+else()
+  message(STATUS "blendex: ts_api needs node and `npm ci` in ts/")
+endif()

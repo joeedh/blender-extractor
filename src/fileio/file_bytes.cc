@@ -12,7 +12,7 @@ namespace bx {
 
 #ifndef WASM
 
-static FILE *open_utf8(const char *path)
+static FILE *open_utf8(const char *path, bool write = false)
 {
 #ifdef _WIN32
   /* fopen() takes the ANSI code page on Windows; convert so non-ASCII paths work. */
@@ -25,14 +25,19 @@ static FILE *open_utf8(const char *path)
                             : static_cast<wchar_t *>(litestl::alloc::alloc(
                                   "bx::open_utf8", sizeof(wchar_t) * size_t(n)));
   MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, n);
-  FILE *f = _wfopen(wpath, L"rb");
+  FILE *f = _wfopen(wpath, write ? L"wb" : L"rb");
   if (wpath != stack_buf) {
     litestl::alloc::release(wpath);
   }
   return f;
 #else
-  return fopen(path, "rb");
+  return fopen(path, write ? "wb" : "rb");
 #endif
+}
+
+FILE *open_for_writing(const char *path)
+{
+  return open_utf8(path, true);
 }
 
 static int64_t file_size(FILE *f)
@@ -64,7 +69,12 @@ Result<ByteBuffer> read_file(const char *path)
     fclose(f);
     return Status::error(ErrorCode::Io, "cannot determine the size of '%s'", path);
   }
-  ByteBuffer buf(static_cast<size_t>(size));
+  Result<ByteBuffer> allocated = ByteBuffer::allocate(uint64_t(size));
+  if (!allocated.is_ok()) {
+    fclose(f);
+    return allocated.status();
+  }
+  ByteBuffer buf = allocated.take();
   const size_t got = size ? fread(buf.data(), 1, buf.size(), f) : 0;
   fclose(f);
   if (got != buf.size()) {

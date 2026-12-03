@@ -9,15 +9,30 @@ JsonWriter::JsonWriter(FILE *out, bool pretty) : out_(out), pretty_(pretty)
 {
 }
 
+JsonWriter::JsonWriter(ByteSink *sink, bool pretty) : sink_(sink), pretty_(pretty)
+{
+}
+
 JsonWriter::JsonWriter(bool pretty) : pretty_(pretty)
 {
 }
 
 JsonWriter::~JsonWriter()
 {
-  if (out_ && buf_.size()) {
-    fwrite(buf_.data(), 1, size_t(buf_.size()), out_);
+  flush();
+}
+
+void JsonWriter::flush()
+{
+  if (buf_.size() == 0 || (!out_ && !sink_)) {
+    return;
   }
+  if (out_) {
+    fwrite(buf_.data(), 1, size_t(buf_.size()), out_);
+  } else {
+    sink_->text({reinterpret_cast<const uint8_t *>(buf_.data()), size_t(buf_.size())});
+  }
+  buf_.clear();
 }
 
 void JsonWriter::put(std::string_view s)
@@ -34,9 +49,9 @@ void JsonWriter::put(char c)
 
 void JsonWriter::flush_if_large()
 {
-  if (out_ && buf_.size() >= 1 << 16) {
-    fwrite(buf_.data(), 1, size_t(buf_.size()), out_);
-    buf_.clear();
+  /* A sink may cross into JavaScript, so it gets fewer, larger chunks. */
+  if ((out_ && buf_.size() >= 1 << 16) || (sink_ && buf_.size() >= 1 << 20)) {
+    flush();
   }
 }
 
@@ -276,11 +291,21 @@ void JsonWriter::null()
 void JsonWriter::finish()
 {
   put('\n');
+  flush();
   if (out_) {
-    fwrite(buf_.data(), 1, size_t(buf_.size()), out_);
-    buf_.clear();
     fflush(out_);
   }
+}
+
+void write_error(JsonWriter &w, const Status &st)
+{
+  w.begin_object();
+  w.field("error", error_code_name(st.code()));
+  w.field("message", std::string_view(st.message().c_str(), size_t(st.message().size())));
+  if (st.offset() >= 0) {
+    w.field("offset", st.offset());
+  }
+  w.end_object();
 }
 
 } // namespace bx

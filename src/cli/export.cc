@@ -1,10 +1,11 @@
 /* `blendex export mesh FILE [NAME...]`: meshes in the normalized model
- * (docs/data-model.md). */
+ * (docs/data-model.md). With `--buffer PATH`, bulk arrays go to PATH as binary and the
+ * JSON refers to them by offset (docs/output-format.md, "Buffer mode"). */
 
 #include "blend/blend_file.h"
 #include "cli/commands.h"
-#include "export/mesh/build.h"
-#include "export/mesh/model_json.h"
+#include "export/mesh/document.h"
+#include "fileio/file_bytes.h"
 
 #include <cstdio>
 #include <cstring>
@@ -13,35 +14,31 @@ namespace bx::cli {
 
 namespace {
 
-bool is_mesh(const BlendFile &f, int32_t b)
-{
-  return f.id_code(f.blocks()[b]) == BlockCode::id('M', 'E');
-}
-
-std::string_view short_name(const BlendFile &f, int32_t b)
-{
-  const std::string_view full = f.id_name(f.blocks()[b]);
-  return full.size() >= 2 ? full.substr(2) : full;
-}
-
-bool is_local(const BlendFile &f, int32_t b)
-{
-  const BlockInfo &info = f.blocks()[b];
-  return info.library < 0 && f.block_struct_name(info) == "Mesh";
-}
-
-bool exportable(const BlendFile &f, int32_t b)
-{
-  return mesh::is_exportable_mesh(f, b);
-}
-
-void write_library(JsonWriter &w, const BlendFile &f, int32_t b)
-{
-  const BlockInfo &info = f.blocks()[b];
-  if (info.library >= 0) {
-    w.field("library", f.library_path(f.blocks()[info.library]));
+/* The binary half of buffer mode, written to a file. Text never comes here: the JSON
+ * writer goes straight to stdout. */
+class FileSink : public ByteSink {
+public:
+  explicit FileSink(FILE *f) : f_(f)
+  {
   }
-}
+  void text(std::span<const uint8_t>) override
+  {
+  }
+  void binary(std::span<const uint8_t> bytes) override
+  {
+    if (!failed_ && fwrite(bytes.data(), 1, bytes.size(), f_) != bytes.size()) {
+      failed_ = true;
+    }
+  }
+  bool failed() const override
+  {
+    return failed_;
+  }
+
+private:
+  FILE *f_;
+  bool failed_ = false;
+};
 
 } // namespace
 
@@ -55,96 +52,43 @@ Status run_export(int argc, char **argv)
   if (args.size() < 2 || strcmp(args[0], "mesh") != 0) {
     return Status::error(ErrorCode::Usage,
                          "usage: blendex export mesh FILE [NAME...] [--max-items N] "
-                         "[--compact]");
+                         "[--compact] [--buffer PATH]");
   }
   Result<BlendFile> opened = BlendFile::open(args[1]);
   if (!opened.is_ok()) {
     return opened.status();
   }
-  const BlendFile &f = *opened;
-
-  util::Vector<int32_t, 16> chosen;
+  util::Vector<std::string_view, 8> names;
   for (size_t i = 2; i < args.size(); i++) {
-    const std::string_view want(args[i]);
-    int32_t found = -1;
-    for (int32_t b : f.id_blocks()) {
-      if (is_mesh(f, b) && is_local(f, b) && short_name(f, b) == want) {
-        found = b;
-        break;
-      }
-    }
-    if (found >= 0 && mesh::override_reference(f, found) >= 0) {
-      const int32_t ref = mesh::override_reference(f, found);
-      const BlockInfo &ri = f.blocks()[ref];
-      const std::string_view lib =
-          ri.library >= 0 ? f.library_path(f.blocks()[ri.library]) : std::string_view();
-      return Status::error(ErrorCode::Query,
-                           "mesh '%s' is a library override of '%.*s' in %.*s; Blender "
-                           "rebuilds its data from there, so export it from that file",
-                           args[i],
-                           int(short_name(f, ref).size()),
-                           short_name(f, ref).data(),
-                           int(lib.size()),
-                           lib.data());
-    }
-    if (found < 0) {
-      return Status::error(ErrorCode::Query,
-                           "no local mesh named '%s'; list them with: blendex query FILE "
-                           "'mesh[*].name'",
-                           args[i]);
-    }
-    chosen.append(found);
-  }
-  const bool all = chosen.size() == 0;
-  if (all) {
-    for (int32_t b : f.id_blocks()) {
-      if (exportable(f, b)) {
-        chosen.append(b);
-      }
-    }
+    names.append(std::string_view(args[i]));
   }
 
+  FILE *buffer_file = nullptr;
+  if (opts.buffer_path) {
+    buffer_file = open_for_writing(opts.buffer_path);
+    if (!buffer_file) {
+      return Status::error(ErrorCode::Io, "cannot write '%s'", opts.buffer_path);
+    }
+  }
+  FileSink sink(buffer_file);
+  BinaryOut binary(sink);
   mesh::JsonOptions jopts;
   jopts.max_items = opts.max_items_set ? opts.max_items : -1;
+  jopts.buffer = buffer_file ? &binary : nullptr;
+
   JsonWriter w(stdout, opts.pretty);
-  w.begin_object();
-  w.field("file", std::string_view(args[1]));
-  char ver[32];
-  const int v = f.header().version;
-  snprintf(ver, sizeof(ver), "%d.%d.%d", v / 100, v % 100, f.global().subversion);
-  w.field("blender", std::string_view(ver));
-  w.key("meshes");
-  w.begin_array();
-  for (int32_t b : chosen) {
-    const mesh::Mesh m = mesh::export_mesh(f, b);
-    mesh::write_mesh_json(w, m, jopts);
+  Status st = mesh::write_export(
+      w, *opened, args[1], {names.data(), size_t(names.size())}, jopts);
+  if (st.is_ok()) {
+    w.finish();
   }
-  w.end_array();
-  w.key("linked");
-  w.begin_array();
-  if (all) {
-    for (int32_t b : f.id_blocks()) {
-      if (!is_mesh(f, b) || exportable(f, b)) {
-        continue;
-      }
-      w.begin_object();
-      w.field("name", short_name(f, b));
-      write_library(w, f, b);
-      const int32_t ref = is_local(f, b) ? mesh::override_reference(f, b) : -1;
-      if (ref >= 0) {
-        w.key("override_of");
-        w.begin_object();
-        w.field("name", short_name(f, ref));
-        write_library(w, f, ref);
-        w.end_object();
-      }
-      w.end_object();
-    }
+  if (buffer_file && fclose(buffer_file) != 0 && st.is_ok()) {
+    st = Status::error(ErrorCode::Io, "cannot write '%s'", opts.buffer_path);
   }
-  w.end_array();
-  w.end_object();
-  w.finish();
-  return Status::ok();
+  if (sink.failed() && st.is_ok()) {
+    st = Status::error(ErrorCode::Io, "cannot write '%s'", opts.buffer_path);
+  }
+  return st;
 }
 
 } // namespace bx::cli

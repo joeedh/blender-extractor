@@ -659,6 +659,19 @@ blendex dna     FILE [STRUCT]                 same as: query FILE '$dna.STRUCT'
     files, which all match (`tests/oracle/face_maps/run.py`).
   - **Fix:** generic layers left in CustomData by 5.1+ files are ignored, as Blender does.
   - MFace-only meshes stay in milestone 8.
+- **Milestone 7 (wasm + TypeScript): done, 2026-12-02.** The record is in
+  `docs/plans/m7-wasm.md`; the API is described in `docs/typescript.md`.
+  - **Deviation:** output streams to JS through litestl foreign dispatch instead of
+    returning strings. The pressure test showed whole-document strings run out of wasm
+    memory on large files.
+  - **Buffer mode** (`--buffer`, and the API's default for parsed exports) writes bulk
+    arrays as binary.
+  - **litestl PRs, both merged:**
+    - #24: `alloc::alloc` aborts when memory runs out, and `tryAlloc` returns null.
+    - #25: the TS runtime keeps one descriptor cache per wasm module, so a module loaded
+      again after a trap works.
+  - **The CLI's stdout is binary on Windows**, so its output ends lines in LF, as the
+    API's does.
 
 ## Decisions (user, 2026-12-02)
 

@@ -40,6 +40,11 @@ Status parse_common(int argc,
                              "--query-file needs a path, or - for stdin");
       }
       opts.query_file = argv[++i];
+    } else if (!strcmp(a, "--buffer")) {
+      if (i + 1 >= argc) {
+        return Status::error(ErrorCode::Usage, "--buffer needs a path");
+      }
+      opts.buffer_path = argv[++i];
     } else if (a[0] == '-' && a[1] == '-') {
       return Status::error(ErrorCode::Usage, "unknown option '%s'", a);
     } else {

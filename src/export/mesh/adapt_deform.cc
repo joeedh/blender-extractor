@@ -84,6 +84,10 @@ void adapt_deform(Ctx &c)
     const int64_t k = column_int(c.f, tot, i);
     total += k > 0 ? k : 0;
   }
+  if (total > int64_t(c.f.size() / 8)) { /* an MDeformWeight is 8 bytes */
+    m.warn("deform_layout", "weight counts exceed what the file could hold; skipped");
+    return;
+  }
   m.has_weights = true;
   m.weight_offsets = ByteBuffer(size_t(m.points + 1) * 4);
   m.weight_group = ByteBuffer(size_t(total) * 4);

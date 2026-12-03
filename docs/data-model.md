@@ -11,7 +11,7 @@ So far the model covers meshes. The JSON conventions (typed bulk envelopes, elis
 ## `blendex export mesh`
 
 ```
-blendex export mesh FILE [NAME...] [--max-items N] [--compact]
+blendex export mesh FILE [NAME...] [--max-items N] [--compact] [--buffer PATH]
 ```
 
 - **Which meshes:** without names, it exports every mesh stored in FILE with its own
@@ -21,6 +21,8 @@ blendex export mesh FILE [NAME...] [--max-items N] [--compact]
 - **In a query:** `| export(mesh)` writes the same model for each mesh value, for example
   `object[type == 1].data | export(mesh)`. Here arrays are elided per `--max-items`
   unless `--full` is given.
+- **Buffer mode:** with `--buffer PATH`, bulk arrays go to PATH as binary, and the JSON
+  refers to them by offset (`output-format.md`, "Buffer mode").
 
 The output looks like this:
 
@@ -292,6 +294,7 @@ Unsupported { source, type, struct?, name?, domain?, count }
 | `shape_key_size` | a shape key has the wrong number of points |
 | `face_maps` | face maps could not be converted, or Blender hides them |
 | `stale_layer` | a 5.1+ file has a generic layer outside attribute storage, which Blender ignores |
+| `bad_count` | an element count is larger than the file could hold, so the file is corrupt; the mesh is exported empty |
 
 ## Checking against Blender
 

@@ -7,7 +7,13 @@
  * wastes tens of megabytes per file and matters under wasm's 1 GB memory limit, so
  * whole-file buffers use this instead. Memory still comes from litestl::alloc, so the
  * leak tracker sees it.
+ *
+ * The constructor aborts when memory runs out, like every litestl allocation. Sizes that
+ * come from untrusted input (a file's length, a declared decompressed size) go through
+ * allocate(), which reports failure instead.
  */
+
+#include "base/status.h"
 
 #include "litestl/util/alloc.h"
 
@@ -28,6 +34,26 @@ public:
     if (size) {
       data_ = static_cast<uint8_t *>(litestl::alloc::alloc("bx::ByteBuffer", size));
     }
+  }
+
+  /** Allocates `size` uninitialized bytes, or fails with an Unsupported error when the
+   * size doesn't fit in memory. */
+  static Result<ByteBuffer> allocate(uint64_t size)
+  {
+    ByteBuffer b;
+    if (size == 0) {
+      return b;
+    }
+    void *mem = size <= uint64_t(SIZE_MAX)
+                    ? litestl::alloc::tryAlloc("bx::ByteBuffer", size_t(size))
+                    : nullptr;
+    if (!mem) {
+      return Status::error(
+          ErrorCode::Unsupported, "cannot allocate %llu bytes", (unsigned long long)size);
+    }
+    b.data_ = static_cast<uint8_t *>(mem);
+    b.size_ = size_t(size);
+    return b;
   }
 
   ByteBuffer(const ByteBuffer &) = delete;

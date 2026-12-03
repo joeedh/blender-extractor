@@ -57,10 +57,12 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
 
 - **Symptom:** a build error such as `expected expression` on a line that ends in the
   middle of a `"...` string.
-- **Cause:** a Python edit run through a bash heredoc turned `\n` inside a C string into
-  a real newline.
-- **Fix:** use the Edit tool for any text containing backslashes, or a raw string in the
-  Python script.
+- **Cause:** in this environment a bash heredoc collapses `\\` to `\`, even with a quoted
+  delimiter (`<<'EOF'`). So in a Python edit script, `\n` became a real newline, `\\file`
+  in a Doxygen comment became a form feed plus `ile`, and `\r` became a carriage return.
+  The same collapse makes an `old` string containing a backslash fail to match at all.
+- **Fix:** use the Edit or Write tool for any text containing backslashes. Keep heredoc
+  scripts to backslash-free edits.
 - **How to spot it next time:** `grep -n '"[^"]*$' file.cc` finds lines with an unclosed
   string.
 
@@ -81,3 +83,19 @@ took real effort to find, or when you learn a diagnostic technique worth reusing
 - **How to spot it next time:** check the fixture's `add_struct` order. For a layer, run
   `blendex query FILE '$blocks'` on the built bytes and compare the data block's `struct`
   with the layer type's entry in `src/format/cd_types.cc`.
+
+### The wasm module hangs (or traps) on a large file
+
+- **Symptom:** an export of a large file prints `allocation error of size N`, then node
+  sits at 0% CPU forever, or throws `RuntimeError: memory access out of bounds`.
+- **Cause:** before litestl PR #24, `alloc::alloc` returned null when wasm memory (1 GB)
+  ran out, and no container checks for null. In wasm, address 0 is ordinary memory, so
+  the writes that followed corrupted the heap, including the allocator's lock. The
+  trigger was building a whole 259 MB JSON document in memory.
+- **Fix:** output now streams to JS in chunks (`ByteSink`), so no document is held whole.
+  `alloc` aborts on failure, so a real out-of-memory traps at once and the API reports
+  code `trap`. Sizes from untrusted input go through `ByteBuffer::allocate()`
+  (`tryAlloc`), which returns an error instead.
+- **How to spot it next time:** `allocation error` on stderr. Watch
+  `Blendex.memorySize()`: wasm memory never shrinks, so a module that ran a big export
+  keeps that memory until it is reloaded.

@@ -80,6 +80,22 @@ void write_bulk(JsonWriter &w,
 {
   const uint8_t *bytes = static_cast<const uint8_t *>(data);
   const int esize = prim_bytes(prim);
+  if (opts.buffer) {
+    /* The model holds host-order values, which are little-endian on every platform
+     * blendex builds for (x86-64, arm64, wasm32). */
+    const size_t n = count > 0 ? size_t(count) * size_t(esize) * size_t(comps) : 0;
+    const uint64_t at = opts.buffer->append({bytes, n});
+    w.begin_object();
+    w.field("$t", type_name);
+    w.field("n", count);
+    w.key("buffer");
+    w.begin_object();
+    w.field("offset", at);
+    w.field("bytes", uint64_t(n));
+    w.end_object();
+    w.end_object();
+    return;
+  }
   int64_t head = count, tail = 0;
   if (opts.max_items >= 0 && count > opts.max_items) {
     tail = opts.max_items >= 16 ? 4 : 0;

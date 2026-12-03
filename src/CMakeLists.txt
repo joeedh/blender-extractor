@@ -2,10 +2,13 @@
 # module. Sources include each other relative to src/ ("fileio/compression.h").
 add_library(bx_core STATIC
   base/byte_buffer.h
+  base/byte_sink.h
   base/status.cc
   base/status.h
   blend/blend_file.cc
   blend/blend_file.h
+  blend/info.cc
+  blend/info.h
   blend/view.cc
   blend/view.h
   fileio/compression.cc
@@ -22,6 +25,8 @@ add_library(bx_core STATIC
   export/mesh/adapt_storage.cc
   export/mesh/build.cc
   export/mesh/build.h
+  export/mesh/document.cc
+  export/mesh/document.h
   export/mesh/model.cc
   export/mesh/model.h
   export/mesh/model_json.cc
@@ -75,4 +80,32 @@ if(NOT BLENDEX_WASM)
   add_executable(blendex cli/main.cc cli/commands.h cli/common.cc cli/dna.cc cli/export.cc cli/info.cc cli/query.cc)
   target_link_libraries(blendex PRIVATE bx_core)
   target_compile_definitions(blendex PRIVATE BLENDEX_VERSION="${PROJECT_VERSION}")
+endif()
+
+# The TypeScript API's C++ side (docs/typescript.md): bindings, the wasm module, and the
+# native generator that writes the bindings' TypeScript.
+add_library(bx_bind STATIC bind/api.cc bind/api.h)
+target_link_libraries(bx_bind PUBLIC bx_core binding)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  # offsetof on non-standard-layout types is how the binding system describes structs.
+  target_compile_options(bx_bind PRIVATE -Wno-invalid-offsetof)
+endif()
+
+if(NOT BLENDEX_WASM)
+  add_executable(blendex_gen_ts bind/gen_ts.cc)
+  target_link_libraries(blendex_gen_ts PRIVATE bx_bind binding_generators)
+elseif(LITESTL_WASM_CLANG_TOOLCHAIN)
+  add_executable(blendex_wasm bind/wasm_entry.cc)
+  set_target_properties(blendex_wasm PROPERTIES
+    OUTPUT_NAME blendex SUFFIX ".wasm"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bind")
+  target_link_libraries(blendex_wasm PRIVATE bx_bind binding_generators)
+  get_target_property(_bx_syms binding INTERFACE_WASM_SYMBOLS)
+  string(REGEX REPLACE "[ \t\r\n]+" ";" _bx_syms "${_bx_syms}")
+  list(APPEND _bx_syms BX_GetManager)
+  foreach(sym IN LISTS _bx_syms)
+    if(sym)
+      target_link_options(blendex_wasm PRIVATE "LINKER:--export=${sym}")
+    endif()
+  endforeach()
 endif()

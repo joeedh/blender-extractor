@@ -76,7 +76,7 @@ static Result<ByteBuffer> allocate_output(uint64_t size)
                          "decompressed size %llu is too large",
                          (unsigned long long)size);
   }
-  return ByteBuffer(size_t(size));
+  return ByteBuffer::allocate(size);
 }
 
 /* gzip member layout (RFC 1952): 10-byte header, optional fields selected by FLG,

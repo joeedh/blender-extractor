@@ -9,6 +9,8 @@
 #include "base/status.h"
 #include "fileio/compression.h"
 
+#include <cstdio>
+
 namespace bx {
 
 /** The uncompressed bytes of a .blend file and how they were stored. */
@@ -21,6 +23,9 @@ struct BlendBytes {
 #ifndef WASM
 /** Reads a whole file. `path` is UTF-8 on every platform. */
 Result<ByteBuffer> read_file(const char *path);
+
+/** Opens `path` (UTF-8) for writing in binary mode, truncating it. Null on failure. */
+FILE *open_for_writing(const char *path);
 
 /** read_file() followed by load_blend_bytes(). */
 Result<BlendBytes> load_blend_file(const char *path);
